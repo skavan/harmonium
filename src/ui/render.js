@@ -349,6 +349,7 @@ function navigate(screenId, isBack) {
     parent.postMessage({ type: "harmonium_screen", screen: screenId },
       location.origin);
   document.getElementById("screenName").textContent = barTitle(sc);
+  updateBarIcon(sc);
   /* (the v0.35 title-bar input button lived one day — a bar icon is a
      fingertip-hostile target on a remote. The source_select ROLE +
      Source tile replaced it, v0.36.) */
@@ -982,6 +983,54 @@ function barTitle(sc) {
   }
   return room && name !== room ? room + " · " + name : name;
 }
+/* THE BAR WEARS THE ACTIVITY'S FACE (fork — bug report: "when
+   navigating to an activity, there is an icon in the tile bar. This
+   is not the same as the one defined for the activity"). The top bar
+   carried no activity glyph at all — whatever the eye read there was
+   the gamepad passthrough cue (#ptIc) or a mark from a neighbouring
+   control, neither of which is the activity's declared `icon`. The
+   bar now draws the SAME glyph the activity's tile draws (iconHtml —
+   material:, icon-set, artwork, emoji fallback all follow the one
+   resolver), beside the title. The activity is the one the TITLE is
+   about (barTitle's rule): the current activity when it owns this
+   screen (or preview-as). On any other page the title is a screen
+   name, not an activity's, so no activity glyph is drawn there — an
+   icon is only ever the face of the activity the title names. (The
+   page can still be DRESSED by a presumed activity — renderActivityId
+   — but the bar title isn't that activity's name, so the bar stays
+   silent rather than pairing a stray glyph with a screen name.) An
+   activity with no icon declares nothing, and the bar stays as it was
+   (no invented glyph). */
+function barActivityId() {
+  const aid = currentActivityId();
+  const a = aid && (CONFIG.activities || {})[aid];
+  return (a && (a.screen === S.screen || aid === S.pvActivity)) ? aid : null;
+}
+function updateBarIcon(sc) {
+  const el = document.getElementById("barIcon");
+  if (!el) return;
+  const aid = sc ? barActivityId() : null;
+  const a = aid && (CONFIG.activities || {})[aid];
+  const has = !!(a && (a.icon || a.icon_image));
+  el.classList.toggle("hidden", !has);
+  if (!has) { el.innerHTML = ""; return; }
+  /* the activity's own accent paints the glyph like its tile's icon
+     (grid.css .tacc / .idt): a slot, or the legacy custom hex — the
+     same two-rung ladder makeTile applies so the mark matches. The
+     slot tokens are scoped to .tile in grid.css, so the bar names the
+     token directly instead of copying forty class rules. */
+  const acc0 = a.accent != null ? a.accent : a.identity;
+  const slotName = typeof acc0 === "string"
+    ? (Object.prototype.hasOwnProperty.call(ID_ALIAS, acc0) ? ID_ALIAS[acc0] : acc0) : null;
+  const slot = slotName && Object.prototype.hasOwnProperty.call(ID_SLOTS, slotName)
+    ? slotName : null;
+  const tinted = !!(slot || typeof a.color === "string");
+  el.classList.toggle("idt", tinted);
+  if (slot) el.style.setProperty("--tacc", "var(--id-" + slot + "-b)");
+  else if (typeof a.color === "string") el.style.setProperty("--tacc", a.color);
+  else el.style.removeProperty("--tacc");
+  el.innerHTML = iconHtml({ icon: a.icon, icon_image: a.icon_image }, false);
+}
 /* flashBar(msg)            — 3s neutral notice
    flashBar(msg, tone, ms)  — confirm prompt: tone "off" pulses red
    (something is about to turn OFF), "on" pulses accent (about to
@@ -1018,6 +1067,7 @@ function flashBar(msg, tone, ms, tile) {
     cfmClear();
     const sc = screenOf(S.screen);
     el.textContent = sc ? barTitle(sc) : "";
+    updateBarIcon(sc);
   }, ms || 3000);
 }
 
