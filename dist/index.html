@@ -2664,6 +2664,9 @@ let KEYMAP = {                    // default shell quirk table
   "PageUp": "ch_up", "PageDown": "ch_down",
   "m": "mute", "M": "mute",
   "`": "mute", "AudioVolumeMute": "mute",      // Astrion mute = backtick (kc 192)
+  "MediaPlayPause": "play_pause", "MediaStop": "stop",
+  "MediaRewind": "prev", "MediaFastForward": "next",
+  "MediaTrackPrevious": "prev", "MediaTrackNext": "next",
   "[": "back", "Escape": "back", "Backspace": "back",
   "]": "home", ";": "home",
   "F1": "home", "BrowserHome": "home",          // Astrion home = F1 (kc 112)
@@ -15045,6 +15048,18 @@ function applyConfig(cfg, devName) {
      unless it claims those keys itself. */
   if (!("," in KEYMAP)) KEYMAP[","] = "left_hold";
   if (!("." in KEYMAP)) KEYMAP["."] = "right_hold";
+  /* Android MEDIA_* keys (KEYCODE_MEDIA_PLAY_PAUSE, REWIND, FAST_FORWARD,
+     TRACK_PREVIOUS/NEXT, STOP) arrive in the webview as Media* event keys.
+     Stock astrion2/rs90 profiles name them; older/custom profiles that
+     predate those aliases get them here, only-if-absent, so a media row
+     never dies just because the profile keymap replaced the default. */
+  var MEDIA_KEYS = {
+    "MediaPlayPause": "play_pause", "MediaStop": "stop",
+    "MediaRewind": "prev", "MediaFastForward": "next",
+    "MediaTrackPrevious": "prev", "MediaTrackNext": "next"
+  };
+  for (var mk in MEDIA_KEYS)
+    if (!(mk in KEYMAP)) KEYMAP[mk] = MEDIA_KEYS[mk];
   /* v0.58: the REMOTE PROFILE may override presentation tokens on top
      of the theme — remotes.<id>.style is a plain map of CSS custom
      properties ({"bar-h":"100px"}). Same mechanism as the theme, one

@@ -52,7 +52,8 @@ export default {
   "astrion2": [
    "b73b7d0be09c",
    "5522b1f5906d",
-   "d878f1e41ca4"
+   "d878f1e41ca4",
+   "bbca3a39f4b0"
   ],
   "rs90": [
    "0a45885480b3",

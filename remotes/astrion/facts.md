@@ -26,6 +26,12 @@ curtains, music, climate), astrion2 takes the transport labels
 (REW, play/pause, stop, FWD). Pick the profile that matches how the
 remote is actually labeled/used; don't mix the two keymaps.
 
+Android's standard media key events (`MediaPlayPause`, `MediaStop`,
+`MediaRewind`/`MediaFastForward`, `MediaTrackPrevious`/`MediaTrackNext`)
+are mapped on `astrion2` too, and every profile gets them as a runtime
+backstop (only-if-absent) — so the media row works whether the firmware
+emits F4–F7 or the native `KEYCODE_MEDIA_*` events.
+
 **Color keys (F8–F11) never reach Harmonium on the shipped
 KeyMapper profile** — they are global app launchers (Red = Fully,
 the road home from any app). Delete those KeyMapper rules if you

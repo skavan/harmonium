@@ -20,6 +20,9 @@ let KEYMAP = {                    // default shell quirk table
   "PageUp": "ch_up", "PageDown": "ch_down",
   "m": "mute", "M": "mute",
   "`": "mute", "AudioVolumeMute": "mute",      // Astrion mute = backtick (kc 192)
+  "MediaPlayPause": "play_pause", "MediaStop": "stop",
+  "MediaRewind": "prev", "MediaFastForward": "next",
+  "MediaTrackPrevious": "prev", "MediaTrackNext": "next",
   "[": "back", "Escape": "back", "Backspace": "back",
   "]": "home", ";": "home",
   "F1": "home", "BrowserHome": "home",          // Astrion home = F1 (kc 112)
