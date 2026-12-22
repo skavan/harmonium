@@ -218,6 +218,7 @@ activities:
     start: script.activity_watch_tv    # HA script does the orchestration
     stop:  script.activity_all_off
     screen: tv                          # navigate here on start
+    navigate_after_stop: $home          # optional: where to land on end
     context:                            # merged over the screen's context
       volume: media_player.denon_avr
   off:
@@ -230,6 +231,16 @@ Starting an activity = fire `start` script, navigate to `screen`, apply
 `context`. Nothing else. State of "which activity is active" — if wanted
 for UI highlighting — is an HA `input_select` the scripts maintain, bound
 like any entity.
+
+`navigate_after_stop` (optional) is the landing after an explicit end
+(activity tile hold, the power key / End button): any screen or controller id,
+or `$home` (the Home key's destination: the profile/workspace boot view,
+else `global.main_home`; boolean `true` is accepted as the same shorthand).
+Absent/empty keeps the pre-existing behaviour — the remote stays on the
+page it ended from. The stop action still runs first; the engine does not
+wait for its HA-side steps to finish before navigating (the same
+fire-and-navigate contract as `start`/`screen`). Not applied on
+`stop_on_switch` teardown.
 
 ## Hardware buttons
 
@@ -2029,3 +2040,16 @@ one (§15 ruling 5); pages still override. The Studio: Theme → Colors
 Wash strength / Focus ring; choosing Wall tablet overlays `fill` on a
 profile that says nothing (ruling 6). Guarded by
 `tests/probe-active-fill.mjs` and `tests/probe-studio-active-fill.mjs`.
+
+## Addendum — activity landing after stop (fork, 2026-12-22)
+
+Activities gained an optional `navigate_after_stop` key. It accepts a
+screen id (including `controller:<id>` and virtual screens) or `$home`
+(YAML `navigate_after_stop: $home`; JSON `"navigate_after_stop": "$home"`),
+which resolves to the profile/workspace `home_screen`, falling back to
+`global.main_home`. Boolean `true` is the same shorthand. `endActivity()` runs the stop action (sequence, script,
+or the page's `power_hold` fallback) and then navigates there with
+history cleared when the target is home. With the key absent or empty,
+nothing changes. Studio: Activity → Setup → **Navigate to (after stop)**;
+validation rejects unknown screen ids; the integration's config validator
+and the `probe-stop-navigation.mjs` fixture cover it.
