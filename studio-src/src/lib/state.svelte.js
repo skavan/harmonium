@@ -1066,7 +1066,13 @@ export function revertToStock(activityId) {
   const inst = cur && d.controllers?.[cur];
   if (!inst || !inst.variant_of) return;
   act.screen = "controller:" + inst.variant_of;
-  const used = Object.values(d.activities || {}).some((a) => a.screen === "controller:" + cur);
+  /* the copy may be kept alive by an after-stop LANDING too (review
+     finding 1): only checking a.screen let "use stock" delete a
+     controller some activity still navigated to on end — the next
+     Save & Deploy then rejected the dangling navigate_after_stop */
+  const curRef = "controller:" + cur;
+  const used = Object.values(d.activities || {}).some((a) =>
+    a.screen === curRef || a.navigate_after_stop === curRef);
   if (!used) {
     delete d.controllers[cur];
     if (d.screen_order) d.screen_order = d.screen_order.filter((x) => x !== "controller:" + cur);
