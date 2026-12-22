@@ -6266,18 +6266,61 @@ function startActivity(id) {
   if (a.screen) navigate(a.screen);
   return true;
 }
+/* AFTER-STOP LANDING (fork): an activity may declare
+   `navigate_after_stop` — a screen id (controller:, page, virtual) or
+   "$home" (resolved like the Home key: the profile/workspace boot
+   view, else global.main_home; boolean true is accepted as the same
+   shorthand). endActivity() runs the stop action and then lands
+   there, independent of whether the stop was a sequence, a script,
+   or the page's power_hold fallback. Absent/empty keeps the original
+   behaviour: the remote stays on the page it ended from. */
+function afterStopScreen(a) {
+  var raw = a && a.navigate_after_stop;
+  if (!raw) return "";
+  if (raw === true || raw === "$home" || raw === "@home") {
+    var boot = homeScreen();
+    if (boot && screenOf(boot)) return boot;
+    var main = CONFIG && CONFIG.global && CONFIG.global.main_home;
+    return main && screenOf(main) ? main : "";
+  }
+  return typeof raw === "string" ? raw : "";
+}
 function endActivity(a) {
   /* the activity's own stop; WITHOUT one it falls back to its page's
      hold-Power binding (the authored sledgehammer), then the current
      page's, then the global one. The special "off" activity is gone
      (v0.28) — All Off is just an Action a binding points at. */
-  if (a.stop) { runActionRef(a.stop); return; }
-  const owner = a.room_view && CONFIG.screens && CONFIG.screens[a.room_view];
-  const b = (owner && owner.buttons && owner.buttons.power_hold) ||
-    ((screenOf(S.screen) || {}).buttons || {}).power_hold ||
-    (CONFIG.global.buttons || {}).power_hold;
-  if (b) runAction(b);
-  else flashBar("No stop action set");
+  var fired = false;
+  if (a.stop) {
+    runActionRef(a.stop);
+    fired = true;
+  } else {
+    var owner = a.room_view && CONFIG.screens && CONFIG.screens[a.room_view];
+    var b = (owner && owner.buttons && owner.buttons.power_hold) ||
+      ((screenOf(S.screen) || {}).buttons || {}).power_hold ||
+      (CONFIG.global.buttons || {}).power_hold;
+    /* the fallback can be a CONFIRMED action — runAction's two-press
+       gate returns undefined while the first press is only arming the
+       confirm, so don't navigate away until a press actually fires
+       the action. barConfirm._t holds the arm timestamps runAction's
+       gate consults (key "act:<confirm.key||service>"); an armed key
+       within TIMING.confirm means THIS press fires. */
+    if (b) {
+      var ck = b.confirm && ("act:" + (b.confirm.key || b.service || ""));
+      var armed = !!(ck && barConfirm._t &&
+        Date.now() - (barConfirm._t[ck] || 0) <= TIMING.confirm);
+      runAction(b);
+      fired = !b.confirm || armed;
+    }
+    else flashBar("No stop action set");
+  }
+  var dest = afterStopScreen(a);
+  if (!dest || !fired) return;
+  var mainHome = CONFIG && CONFIG.global && CONFIG.global.main_home;
+  /* landing on home is a fresh Home stop (clear history); an explicit
+     other page lands without pushing the dead controller onto Back */
+  if (dest === homeScreen() || dest === mainHome) S.stack = [];
+  navigate(dest, true);  /* isBack: don't push the ended controller onto Back */
 }
 function requestEnd(t, a) {
   if (a.confirm_end && S.confirmTile !== t.id) {

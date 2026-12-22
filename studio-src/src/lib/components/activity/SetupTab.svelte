@@ -579,6 +579,39 @@
               {/if}
             </div>
           </Field></div>
+          <div class="min-w-[260px] flex-1"><Field label="Navigate to (after stop)" hint={a.navigate_after_stop ? "where the remote lands once this activity ends" : "optional — stays on the current page"}>
+            <div class="flex items-center gap-1.5">
+              <select
+                value={a.navigate_after_stop === true ? "$home" : (a.navigate_after_stop ?? "")}
+                onchange={(e) => {
+                  const v = e.target.value;
+                  if (!v) delete a.navigate_after_stop;
+                  else a.navigate_after_stop = v;
+                }}
+                class="h-[38px] w-full cursor-pointer rounded-[4px] border border-line-strong bg-field px-[11px] font-[inherit] text-[13px] text-ink outline-none focus:border-accent"
+              >
+                <option value="">— (stay on this page)</option>
+                <option value="$home">Home (boot view / rooms hub)</option>
+                {#if navControllers.length}
+                  <optgroup label="Controllers">
+                    {#each navControllers as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+                  </optgroup>
+                {/if}
+                {#if navPages.length}
+                  <optgroup label="Pages & views">
+                    {#each navPages as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+                  </optgroup>
+                {/if}
+              </select>
+              {#if typeof a.navigate_after_stop === "string" && a.navigate_after_stop !== "$home" && a.navigate_after_stop !== "@home"}
+                <button class="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-xs text-accent hover:underline"
+                  title="Open this page" onclick={() => selectSlice(
+                    a.navigate_after_stop.startsWith("controller:")
+                      ? "controller." + a.navigate_after_stop.slice(11)
+                      : "screens." + a.navigate_after_stop)}>edit →</button>
+              {/if}
+            </div>
+          </Field></div>
         </div>
         {#if navCtrl}
           <p class="m-0 text-xs text-dim">

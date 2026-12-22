@@ -825,7 +825,7 @@ export function renameScreen(oldId, newId) {
   if (d.home_screen === oldId) d.home_screen = newId;
   if (d.screen_order) d.screen_order = d.screen_order.map((s) => (s === oldId ? newId : s));
   const KEYS = new Set(["navigate", "target", "parent", "room", "room_view", "screen",
-    "overview_view", "rooms_screen", "main_home"]);
+    "navigate_after_stop", "overview_view", "rooms_screen", "main_home"]);
   const walk = (node) => {
     if (Array.isArray(node)) { node.forEach(walk); return; }
     if (node && typeof node === "object")
@@ -928,6 +928,8 @@ export function deleteScreen(id) {
   }
   for (const [aid, a] of Object.entries(d.activities || {})) {
     if (a.screen === id) blockers.push(`activity '${aid}' navigates to it`);
+    if (a.navigate_after_stop === id)
+      blockers.push(`activity '${aid}' navigates to it after stop`);
     if (a.room_view === id) blockers.push(`activity '${aid}' is owned by it`);
   }
   if (blockers.length) return blockers;
@@ -1064,7 +1066,13 @@ export function revertToStock(activityId) {
   const inst = cur && d.controllers?.[cur];
   if (!inst || !inst.variant_of) return;
   act.screen = "controller:" + inst.variant_of;
-  const used = Object.values(d.activities || {}).some((a) => a.screen === "controller:" + cur);
+  /* the copy may be kept alive by an after-stop LANDING too (review
+     finding 1): only checking a.screen let "use stock" delete a
+     controller some activity still navigated to on end — the next
+     Save & Deploy then rejected the dangling navigate_after_stop */
+  const curRef = "controller:" + cur;
+  const used = Object.values(d.activities || {}).some((a) =>
+    a.screen === curRef || a.navigate_after_stop === curRef);
   if (!used) {
     delete d.controllers[cur];
     if (d.screen_order) d.screen_order = d.screen_order.filter((x) => x !== "controller:" + cur);
@@ -1116,8 +1124,10 @@ export function renameController(oldId, newId) {
   for (const [k, v] of Object.entries(d.controllers)) rebuilt[k === oldId ? newId : k] = v;
   d.controllers = rebuilt;
   const oldRef = "controller:" + oldId, newRef = "controller:" + newId;
-  for (const a of Object.values(d.activities || {}))
+  for (const a of Object.values(d.activities || {})) {
     if (a.screen === oldRef) a.screen = newRef;
+    if (a.navigate_after_stop === oldRef) a.navigate_after_stop = newRef;
+  }
   if (d.screen_order) d.screen_order = d.screen_order.map((x) => (x === oldRef ? newRef : x));
   for (const scr of Object.values(d.screens || {}))
     if (scr.parent === oldRef) scr.parent = newRef;
@@ -1153,8 +1163,11 @@ export function deleteController(cid) {
   if (!d?.controllers?.[cid]) return ["no such controller"];
   const ref = "controller:" + cid;
   const blockers = [];
-  for (const [aid, a] of Object.entries(d.activities || {}))
+  for (const [aid, a] of Object.entries(d.activities || {})) {
     if (a.screen === ref) blockers.push(`activity '${aid}' navigates to it`);
+    if (a.navigate_after_stop === ref)
+      blockers.push(`activity '${aid}' navigates to it after stop`);
+  }
   for (const [sid, scr] of Object.entries(d.screens || {}))
     if (scr.parent === ref) blockers.push(`page '${sid}' has it as parent`);
   if (blockers.length) return blockers;

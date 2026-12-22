@@ -36,8 +36,11 @@
      carrying a nested library) — the rest condense */
   const usedCtrls = $derived.by(() => {
     const used = new Set();
-    for (const a of Object.values(app.draft?.activities || {}))
+    for (const a of Object.values(app.draft?.activities || {})) {
       if (a.screen?.startsWith?.("controller:")) used.add(a.screen.slice(11));
+      if (a.navigate_after_stop?.startsWith?.("controller:"))
+        used.add(a.navigate_after_stop.slice(11));
+    }
     return used;
   });
 

@@ -855,6 +855,12 @@ def validate_config(config) -> list[str]:
         target = (activity or {}).get("screen")
         if target and target not in navigable:
             problems.append(f"activity '{aid}' references unknown screen '{target}'")
+        landing = (activity or {}).get("navigate_after_stop")
+        if landing and not (landing is True or landing in ("$home", "@home")):
+            if not isinstance(landing, str) or landing not in navigable:
+                problems.append(
+                    f"activity '{aid}' navigate_after_stop references unknown "
+                    f"screen '{landing}'")
         for slot in ("start", "stop"):
             ref = (activity or {}).get(slot)
             if isinstance(ref, str) and ref.startswith("sequence:") and ref[9:] not in sequences:

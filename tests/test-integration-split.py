@@ -82,10 +82,16 @@ check("fixture validates clean", api.validate_config(fixture) == [])
 broken = json.loads(json.dumps(fixture))
 broken["home_screen"] = "no_such_screen"
 broken["activities"]["watch_firetv"]["screen"] = "also_missing"
+broken["activities"]["watch_firetv"]["navigate_after_stop"] = "also_missing"
 probs = api.validate_config(broken)
-check("broken config caught", len(probs) >= 2
+check("broken config caught", len(probs) >= 3
       and any("home_screen" in p for p in probs)
-      and any("watch_firetv" in p for p in probs))
+      and any("watch_firetv" in p and "references" in p for p in probs)
+      and any("navigate_after_stop" in p for p in probs))
+landing_ok = json.loads(json.dumps(fixture))
+landing_ok["activities"]["watch_firetv"]["navigate_after_stop"] = "$home"
+check("navigate_after_stop $home validates clean",
+      api.validate_config(landing_ok) == [])
 
 # EMPTY IS LEGAL (2026-09-02, automagic routing): a routing-only
 # start heals to zero actions and must still validate; a MISSING or

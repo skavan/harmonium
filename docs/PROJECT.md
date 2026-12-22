@@ -9,6 +9,17 @@ by concern: src/core, src/widgets one-file-per-widget, src/ui,
 src/styles; zero-dep `build.mjs` → single-file `dist/index.html`).
 Working docs: `S:\Documents\HA26` · Session partner: Claude (Cowork).
 
+## Current state (fork — activity landing after stop, 2026-12-22)
+
+- **Activity `navigate_after_stop`** (docbobo fork): an activity may name
+  where the remote lands after an explicit end. `$home` (or boolean
+  `true`) resolves to the profile/workspace boot view falling back to
+  `global.main_home`; any screen/controller id is used as-is. `endActivity`
+  runs the stop action first, then navigates (history cleared for home).
+  Absent keeps the old stay-put behaviour. Studio: Activity → Setup →
+  "Navigate to (after stop)". Config validation, rename/delete reference
+  handling, and `tests/probe-stop-navigation.mjs` cover it.
+
 ## Current state (v0.88.0-dev — the first 0.87.0 beta reports, 2026-09-11)
 
 Three fixes from the first two days of 0.87.0 in the wild, all integration
