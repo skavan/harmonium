@@ -787,7 +787,7 @@ function navigate(screenId, isBack) {
      D-pad drives the device (and hold-Back/Home send device keys) */
   const pt = passthroughActive();
   document.getElementById("bar").classList.toggle("pt", pt);
-  document.getElementById("ptIc").classList.toggle("hidden", !pt);
+  syncPtIc(pt);
   /* §7 TV Back/Home strip: rides the same passthrough gate — on a TV
      page the physical Back/Home drive the device, so Harmonium's pair
      lives on this pinned strip. Absent on non-TV pages (the physical
@@ -1030,6 +1030,26 @@ function updateBarIcon(sc) {
   else if (typeof a.color === "string") el.style.setProperty("--tacc", a.color);
   else el.style.removeProperty("--tacc");
   el.innerHTML = iconHtml({ icon: a.icon, icon_image: a.icon_image }, false);
+  syncPtIc();
+}
+/* ONE GLYPH IN THE IDENTITY SLOT (fork — follow-up to the bar-icon
+   report: "the correct icon next to the text. However, there is still
+   the game controller icon being shown"). The gamepad is the
+   passthrough cue (#ptIc) — it was the only glyph in the bar before,
+   which is why it read as the activity's icon. Now that the bar wears
+   the activity's own face, the two sat side by side ("Watch Fire TV"
+   with a controller and a TV). The activity glyph WINS the slot: the
+   gamepad still appears wherever passthrough is live and the bar has
+   no activity glyph (a device page, an iconless activity) — the cue
+   is never lost, it just yields the slot to identity. */
+function syncPtIc(pt) {
+  var ic = document.getElementById("ptIc");
+  if (!ic) return;
+  var bar = document.getElementById("bar");
+  if (pt == null) pt = !!(bar && bar.classList.contains("pt"));
+  var bi = document.getElementById("barIcon");
+  var hasAct = !!(bi && !bi.classList.contains("hidden"));
+  ic.classList.toggle("hidden", !pt || hasAct);
 }
 /* flashBar(msg)            — 3s neutral notice
    flashBar(msg, tone, ms)  — confirm prompt: tone "off" pulses red
