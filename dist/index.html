@@ -13478,7 +13478,7 @@ function updateBarIcon(sc) {
   const a = aid && (CONFIG.activities || {})[aid];
   const has = !!(a && (a.icon || a.icon_image));
   el.classList.toggle("hidden", !has);
-  if (!has) { el.innerHTML = ""; return; }
+  if (!has) { el.innerHTML = ""; syncPtIc(); return; }
   /* the activity's own accent paints the glyph like its tile's icon
      (grid.css .tacc / .idt): a slot, or the legacy custom hex — the
      same two-rung ladder makeTile applies so the mark matches. The
