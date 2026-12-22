@@ -340,18 +340,32 @@ function endActivity(a) {
      hold-Power binding (the authored sledgehammer), then the current
      page's, then the global one. The special "off" activity is gone
      (v0.28) — All Off is just an Action a binding points at. */
+  var fired = false;
   if (a.stop) {
     runActionRef(a.stop);
+    fired = true;
   } else {
     var owner = a.room_view && CONFIG.screens && CONFIG.screens[a.room_view];
     var b = (owner && owner.buttons && owner.buttons.power_hold) ||
       ((screenOf(S.screen) || {}).buttons || {}).power_hold ||
       (CONFIG.global.buttons || {}).power_hold;
-    if (b) runAction(b);
+    /* the fallback can be a CONFIRMED action — runAction's two-press
+       gate returns undefined while the first press is only arming the
+       confirm, so don't navigate away until a press actually fires
+       the action. barConfirm._t holds the arm timestamps runAction's
+       gate consults (key "act:<confirm.key||service>"); an armed key
+       within TIMING.confirm means THIS press fires. */
+    if (b) {
+      var ck = b.confirm && ("act:" + (b.confirm.key || b.service || ""));
+      var armed = !!(ck && barConfirm._t &&
+        Date.now() - (barConfirm._t[ck] || 0) <= TIMING.confirm);
+      runAction(b);
+      fired = !b.confirm || armed;
+    }
     else flashBar("No stop action set");
   }
   var dest = afterStopScreen(a);
-  if (!dest) return;
+  if (!dest || !fired) return;
   var mainHome = CONFIG && CONFIG.global && CONFIG.global.main_home;
   /* landing on home is a fresh Home stop (clear history); an explicit
      other page lands without pushing the dead controller onto Back */

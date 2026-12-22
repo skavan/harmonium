@@ -113,6 +113,24 @@ const r = await p.evaluate(async () => {
   window._sent = [];
   endActivity(CONFIG.activities.tv);
   out.mainHome = { screen: S.screen, runs: sentRuns() };
+  CONFIG.home_screen = 'room';
+
+  /* 6. CONFIRMED power_hold fallback: the first press arms the confirm
+     and must NOT navigate (finding 2 — the remote would leave while
+     the TV is still on); the second press fires and navigates. */
+  CONFIG.activities.tv.navigate_after_stop = '$home';
+  delete CONFIG.activities.tv.stop;
+  CONFIG.global.buttons = { power_hold: { service: 'homeassistant.turn_off',
+    entity: 'media_player.tv', confirm: { key: 'alloff', msg: 'again' } } };
+  navigate('controller:tv', true);
+  window._sent = [];
+  endActivity(CONFIG.activities.tv);          /* first press: arms */
+  out.confirmFirst = { screen: S.screen,
+    calls: window._sent.filter(m => m.type === 'call_service').length };
+  endActivity(CONFIG.activities.tv);          /* second press: fires */
+  out.confirmSecond = { screen: S.screen,
+    calls: window._sent.filter(m => m.type === 'call_service').length };
+  delete CONFIG.global.buttons;
   return out;
 });
 
@@ -127,6 +145,10 @@ ck('explicit keeps stop sequence', r.explicit.runs.includes('stop_tv'));
 ck('absent stays put', r.absent.screen === 'controller:tv');
 ck('absent still runs stop', r.absent.runs.includes('stop_tv'));
 ck('$home main_home fallback', r.mainHome.screen === 'other');
+ck('confirmed fallback: first press stays put', r.confirmFirst.screen === 'controller:tv');
+ck('confirmed fallback: first press fires nothing', r.confirmFirst.calls === 0);
+ck('confirmed fallback: second press navigates', r.confirmSecond.screen === 'room');
+ck('confirmed fallback: second press fires the off', r.confirmSecond.calls === 1);
 
 console.log(JSON.stringify({ ...r, ok: errsAll.length === 0, errs: errsAll }, null, 1));
 await b.close();
