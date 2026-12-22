@@ -353,6 +353,25 @@ html.noring .tile.wgt-media.art .trail.tracc.focused {
      border-bottom this class drew is gone; the TV strip at the
      bottom already announces the mode. */
   #ptIc { font-size: 18px; color: var(--accent); flex: 0 0 auto; }
+  /* ACTIVITY GLYPH IN THE TITLE BAR (fork — bug report: "when
+     navigating to an activity, there is an icon in the tile bar.
+     This is not the same as the one defined for the activity"). The
+     bar now draws the activity's OWN declared icon (render.js
+     updateBarIcon → iconHtml, the same resolver the tile uses) in a
+     em-sized slot beside the title. Em-sized like .icsvg/.icmask so
+     material:, icon-set and emoji glyphs all read at one optical
+     size; the slot is inert (no pointer events) — it is identity,
+     not a target. */
+  #barIcon.baric {
+    flex: 0 0 auto; display: inline-flex; align-items: center;
+    justify-content: center; font-size: var(--bar-icon, 20px);
+    line-height: 1; color: var(--text); pointer-events: none;
+  }
+  #barIcon .ic { font-size: 1em; width: 1em; text-align: center; }
+  #barIcon .ic.material-symbols-outlined { font-size: 1em; }
+  #barIcon .ic.icsvg, #barIcon .ic.icmask { font-size: 1em; vertical-align: 0; }
+  #barIcon img { width: 1.4em; height: 1.4em; object-fit: cover; border-radius: 4px; }
+  #barIcon.idt { color: var(--tacc, var(--text)); }
   /* BORROWED-KEYS WASH (2026-09-04, design-device-takeover — Suresh:
      "the title bar wearing the device's accent wash while its keys
      are borrowed"). Not the removed app-chrome stripe: this paints
@@ -2475,6 +2494,7 @@ html.noring .tile.wgt-media.art .trail.tracc.focused {
     <button id="backBtn" class="hidden"><span class="material-symbols-outlined">arrow_back</span></button>
     <button id="homeBtn" class="hidden"><span class="material-symbols-outlined">home</span></button>
     <span id="ptIc" class="material-symbols-outlined hidden">sports_esports</span>
+    <span id="barIcon" class="baric hidden"></span>
     <span class="name" id="screenName">—</span>
     <span id="perf" class="hidden"></span>
     <button id="endBtn" class="hidden" title="End the running activity"><span class="material-symbols-outlined">power_settings_new</span></button>
@@ -12530,6 +12550,7 @@ function navigate(screenId, isBack) {
     parent.postMessage({ type: "harmonium_screen", screen: screenId },
       location.origin);
   document.getElementById("screenName").textContent = barTitle(sc);
+  updateBarIcon(sc);
   /* (the v0.35 title-bar input button lived one day — a bar icon is a
      fingertip-hostile target on a remote. The source_select ROLE +
      Source tile replaced it, v0.36.) */
@@ -12789,7 +12810,7 @@ function navigate(screenId, isBack) {
      D-pad drives the device (and hold-Back/Home send device keys) */
   const pt = passthroughActive();
   document.getElementById("bar").classList.toggle("pt", pt);
-  document.getElementById("ptIc").classList.toggle("hidden", !pt);
+  syncPtIc(pt);
   /* §7 TV Back/Home strip: rides the same passthrough gate — on a TV
      page the physical Back/Home drive the device, so Harmonium's pair
      lives on this pinned strip. Absent on non-TV pages (the physical
@@ -12985,6 +13006,74 @@ function barTitle(sc) {
   }
   return room && name !== room ? room + " · " + name : name;
 }
+/* THE BAR WEARS THE ACTIVITY'S FACE (fork — bug report: "when
+   navigating to an activity, there is an icon in the tile bar. This
+   is not the same as the one defined for the activity"). The top bar
+   carried no activity glyph at all — whatever the eye read there was
+   the gamepad passthrough cue (#ptIc) or a mark from a neighbouring
+   control, neither of which is the activity's declared `icon`. The
+   bar now draws the SAME glyph the activity's tile draws (iconHtml —
+   material:, icon-set, artwork, emoji fallback all follow the one
+   resolver), beside the title. The activity is the one the TITLE is
+   about (barTitle's rule): the current activity when it owns this
+   screen (or preview-as). On any other page the title is a screen
+   name, not an activity's, so no activity glyph is drawn there — an
+   icon is only ever the face of the activity the title names. (The
+   page can still be DRESSED by a presumed activity — renderActivityId
+   — but the bar title isn't that activity's name, so the bar stays
+   silent rather than pairing a stray glyph with a screen name.) An
+   activity with no icon declares nothing, and the bar stays as it was
+   (no invented glyph). */
+function barActivityId() {
+  const aid = currentActivityId();
+  const a = aid && (CONFIG.activities || {})[aid];
+  return (a && (a.screen === S.screen || aid === S.pvActivity)) ? aid : null;
+}
+function updateBarIcon(sc) {
+  const el = document.getElementById("barIcon");
+  if (!el) return;
+  const aid = sc ? barActivityId() : null;
+  const a = aid && (CONFIG.activities || {})[aid];
+  const has = !!(a && (a.icon || a.icon_image));
+  el.classList.toggle("hidden", !has);
+  if (!has) { el.innerHTML = ""; syncPtIc(); return; }
+  /* the activity's own accent paints the glyph like its tile's icon
+     (grid.css .tacc / .idt): a slot, or the legacy custom hex — the
+     same two-rung ladder makeTile applies so the mark matches. The
+     slot tokens are scoped to .tile in grid.css, so the bar names the
+     token directly instead of copying forty class rules. */
+  const acc0 = a.accent != null ? a.accent : a.identity;
+  const slotName = typeof acc0 === "string"
+    ? (Object.prototype.hasOwnProperty.call(ID_ALIAS, acc0) ? ID_ALIAS[acc0] : acc0) : null;
+  const slot = slotName && Object.prototype.hasOwnProperty.call(ID_SLOTS, slotName)
+    ? slotName : null;
+  const tinted = !!(slot || typeof a.color === "string");
+  el.classList.toggle("idt", tinted);
+  if (slot) el.style.setProperty("--tacc", "var(--id-" + slot + "-b)");
+  else if (typeof a.color === "string") el.style.setProperty("--tacc", a.color);
+  else el.style.removeProperty("--tacc");
+  el.innerHTML = iconHtml({ icon: a.icon, icon_image: a.icon_image }, false);
+  syncPtIc();
+}
+/* ONE GLYPH IN THE IDENTITY SLOT (fork — follow-up to the bar-icon
+   report: "the correct icon next to the text. However, there is still
+   the game controller icon being shown"). The gamepad is the
+   passthrough cue (#ptIc) — it was the only glyph in the bar before,
+   which is why it read as the activity's icon. Now that the bar wears
+   the activity's own face, the two sat side by side ("Watch Fire TV"
+   with a controller and a TV). The activity glyph WINS the slot: the
+   gamepad still appears wherever passthrough is live and the bar has
+   no activity glyph (a device page, an iconless activity) — the cue
+   is never lost, it just yields the slot to identity. */
+function syncPtIc(pt) {
+  var ic = document.getElementById("ptIc");
+  if (!ic) return;
+  var bar = document.getElementById("bar");
+  if (pt == null) pt = !!(bar && bar.classList.contains("pt"));
+  var bi = document.getElementById("barIcon");
+  var hasAct = !!(bi && !bi.classList.contains("hidden"));
+  ic.classList.toggle("hidden", !pt || hasAct);
+}
 /* flashBar(msg)            — 3s neutral notice
    flashBar(msg, tone, ms)  — confirm prompt: tone "off" pulses red
    (something is about to turn OFF), "on" pulses accent (about to
@@ -13021,6 +13110,7 @@ function flashBar(msg, tone, ms, tile) {
     cfmClear();
     const sc = screenOf(S.screen);
     el.textContent = sc ? barTitle(sc) : "";
+    updateBarIcon(sc);
   }, ms || 3000);
 }
 
