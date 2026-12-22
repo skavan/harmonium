@@ -20,9 +20,14 @@ Working docs: `S:\Documents\HA26` · Session partner: Claude (Cowork).
   `iconHtml` resolver its tile uses (material:, icon-set svg, artwork),
   tinted by the activity's accent, and only when the bar title names
   that activity (its controller, or preview-as) — an iconless activity
-  or a screen-named page leaves the slot hidden. `updateBarIcon` runs
-  from `navigate()` and the flash-bar restore; CSS in `chrome.css`.
-  `tests/probe-bar-activity-icon.mjs` covers it.
+  or a screen-named page leaves the slot hidden. The gamepad
+  passthrough cue (`#ptIc`) now yields that slot to the activity glyph
+  (follow-up report: "the correct icon next to the text. However,
+  there is still the game controller icon being shown"); it still
+  shows wherever passthrough is live and no activity glyph is drawn.
+  `updateBarIcon` / `syncPtIc` run from `navigate()` and the flash-bar
+  restore; CSS in `chrome.css`. `tests/probe-bar-activity-icon.mjs`
+  covers it.
 
 - **Activity `navigate_after_stop`** (docbobo fork): an activity may name
   where the remote lands after an explicit end. `$home` (or boolean
