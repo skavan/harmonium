@@ -48,6 +48,25 @@
      border-bottom this class drew is gone; the TV strip at the
      bottom already announces the mode. */
   #ptIc { font-size: 18px; color: var(--accent); flex: 0 0 auto; }
+  /* ACTIVITY GLYPH IN THE TITLE BAR (fork — bug report: "when
+     navigating to an activity, there is an icon in the tile bar.
+     This is not the same as the one defined for the activity"). The
+     bar now draws the activity's OWN declared icon (render.js
+     updateBarIcon → iconHtml, the same resolver the tile uses) in a
+     em-sized slot beside the title. Em-sized like .icsvg/.icmask so
+     material:, icon-set and emoji glyphs all read at one optical
+     size; the slot is inert (no pointer events) — it is identity,
+     not a target. */
+  #barIcon.baric {
+    flex: 0 0 auto; display: inline-flex; align-items: center;
+    justify-content: center; font-size: var(--bar-icon, 20px);
+    line-height: 1; color: var(--text); pointer-events: none;
+  }
+  #barIcon .ic { font-size: 1em; width: 1em; text-align: center; }
+  #barIcon .ic.material-symbols-outlined { font-size: 1em; }
+  #barIcon .ic.icsvg, #barIcon .ic.icmask { font-size: 1em; vertical-align: 0; }
+  #barIcon img { width: 1.4em; height: 1.4em; object-fit: cover; border-radius: 4px; }
+  #barIcon.idt { color: var(--tacc, var(--text)); }
   /* BORROWED-KEYS WASH (2026-09-04, design-device-takeover — Suresh:
      "the title bar wearing the device's accent wash while its keys
      are borrowed"). Not the removed app-chrome stripe: this paints
