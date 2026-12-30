@@ -133,8 +133,8 @@ r.keyRole = await p.evaluate(() =>
   window._calls.find(c => c.s === 'volume_mute')?.e);
 
 console.log(JSON.stringify({ ...r,
-  ok: r.optimistic === '45%' && r.duringHold === '45%' &&
-      r.afterHold === '42%' && r.learnedTap === '44%' &&
+  ok: r.optimistic === '45.0%' && r.duringHold === '45.0%' &&
+      r.afterHold === '42.0%' && r.learnedTap === '44.0%' &&
       r.volCalls === 2 && !!r.iconMute.call && r.iconMute.glyph &&
       r.keyFocused === 'media_player.receiver' &&
       r.keyRole === 'media_player.sonos',

@@ -1,14 +1,10 @@
 /* ================================================================
    Widget catalog (chassis adapters).
    ================================================================ */
-/* Percent as the UI shows it: whole numbers stay short ("49%"),
-   half/finer levels keep one decimal ("49.5%") — receivers step in
-   0.5% increments and rounding to integer hid every other step. */
-const pct = v => {
-  const p = Math.round(v * 1000) / 10;
-  return (Math.abs(p - Math.round(p)) < 1e-9
-    ? String(Math.round(p)) : p.toFixed(1)) + "%";
-};
+/* Percent readouts always keep ONE decimal ("49.0%", "49.5%") —
+   receivers step in 0.5% increments and the width must not jump
+   between whole and fractional values. */
+const pct = v => (Math.round(v * 1000) / 10).toFixed(1) + "%";
 /* Volume levels are 0..1; keep thousandths (0.1%) so a 0.5% receiver
    step survives local writes and service payloads. */
 const volRound = v => Math.round(v * 1000) / 1000;

@@ -85,7 +85,8 @@ function grpVolKey(e, t, d) {
     const v = cur && cur.a ? cur.a.volume_level : null;
     if (v == null) return;
     volCancel(m);
-    const nv = Math.max(0, Math.min(1, volRound(v + d * 0.05)));
+    const step = volStepOf(m);
+    const nv = volSnap(m, v + (d > 0 ? step : -step));
     cur.a.volume_level = nv;
     callService("media_player", "volume_set", { volume_level: nv }, m);
   });
@@ -171,9 +172,9 @@ WIDGETS.grouping = {
           let f = (ev.clientX - r.left) / r.width;
           f = Math.max(0, Math.min(1, f));
           setFill(rs, f);
-          if (pcEl) pcEl.textContent = pct(f);
           volCancel(m);
-          const nv = volRound(f), cur = S.states.get(m);
+          const nv = volSnap(m, f), cur = S.states.get(m);
+          if (pcEl) pcEl.textContent = pct(nv);
           if (cur && cur.a) cur.a.volume_level = nv;
           const now = Date.now();
           if ((final || now - (rs._t || 0) > 150) && nv !== rs._lastF) {
@@ -236,7 +237,7 @@ WIDGETS.grouping = {
         const d = f - avg;
         grp.forEach((m, i) => {
           volCancel(m);
-          const v = Math.max(0, Math.min(1, volRound(lv[i] + d)));
+          const v = volSnap(m, lv[i] + d);
           const cur = S.states.get(m);
           if (cur && cur.a) cur.a.volume_level = v;
           callService("media_player", "volume_set", { volume_level: v }, m);
@@ -451,9 +452,9 @@ WIDGETS.grpmember = {
       f = Math.max(0, Math.min(1, f));
       setFill(sl, f);
       const pc = sl.querySelector(".rslpct");
-      if (pc) pc.textContent = pct(f);
       volCancel(m);
-      const nv = volRound(f), cur = S.states.get(m);
+      const nv = volSnap(m, f), cur = S.states.get(m);
+      if (pc) pc.textContent = pct(nv);
       if (cur && cur.a) cur.a.volume_level = nv;
       const now = Date.now();
       if ((final || now - (sl._t || 0) > 150) && nv !== sl._lastF) {
@@ -573,7 +574,7 @@ WIDGETS.grpvol = {
       const d = f - avg;
       grp.forEach((m, i) => {
         volCancel(m);
-        const v = Math.max(0, Math.min(1, volRound(lv[i] + d)));
+        const v = volSnap(m, lv[i] + d);
         const cur = S.states.get(m);
         if (cur && cur.a) cur.a.volume_level = v;
         callService("media_player", "volume_set", { volume_level: v }, m);

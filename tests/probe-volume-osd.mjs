@@ -306,14 +306,14 @@ expect('1 open: first press opens the drawer',
 expect('1 open: target is the activity Volume role',
   r.opened.target === 'media_player.ma_sonos_basement', r.opened.target);
 expect('1 open: optimistic dial (34% + nudge)',
-  r.opened.pct === '39%', r.opened.pct);
+  r.opened.pct === '39.0%', r.opened.pct);
 expect('1 open: volume_up sent to the Volume role',
   r.calls1.includes('media_player.volume_up→media_player.ma_sonos_basement'),
   r.calls1);
 expect('2 renew: no re-navigation',
   r.renewed.osd === true && r.renewed.stackLen === r.opened.stackLen,
   { a: r.opened.stackLen, b: r.renewed.stackLen });
-expect('2 renew: dial advanced', r.renewed.pct === '44%', r.renewed.pct);
+expect('2 renew: dial advanced', r.renewed.pct === '44.0%', r.renewed.pct);
 expect('3 mute: joins the drawer, optimistic glyph',
   r.muted.osd === true && r.muted.muted === true, r.muted);
 expect('3 mute: service carries the flip',
@@ -349,7 +349,7 @@ expect('10 touch back: dismiss only, focus restored',
 expect('11 ARC: command to the Volume role, dial reads the level entity',
   r.arcCall === 'volume_up→media_player.ma_sonos_basement' &&
   r.arc.osd === true && r.arc.target === 'media_player.ma_sonos_basement' &&
-  r.arc.pct === '55%', { call: r.arcCall, osd: r.arc });
+  r.arc.pct === '55.0%', { call: r.arcCall, osd: r.arc });
 expect('12 focused mute: flip computed from the TILE\'s readout',
   r.focusMuteCall === 'media_player.porch_speaker:{"is_volume_muted":true}' &&
   r.focusMute.target === 'media_player.porch_speaker' &&

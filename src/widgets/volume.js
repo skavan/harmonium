@@ -16,10 +16,13 @@ const volMuted = (e, t) => {
    · a HOLD window: while taps are fresh (1.8s), an echo that
      disagrees is noted but the display keeps the optimistic value —
      truth is adopted the moment the window lapses;
-   · a LEARNED step: the first echo teaches the device's real
-     increment (|echo − start| / taps), so the next tap's optimism
-     matches reality and there is nothing left to snap. */
-const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps} */
+   · a LEARNED step: an unambiguous single-tap echo teaches the
+     device's real increment (persisted across restarts), so the next
+     tap's optimism matches reality and there is nothing left to snap.
+     Multi-tap echoes are never divided by the tap count — they may
+     reflect only some of the queued commands and would invent
+     impossible steps. */
+const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps, dir} */
 const VOL_STEP_KEY = "hakr_vol_step";
 const VOL_STEP = {};   /* level-entity → learned device step */
 /* Learned steps survive a restart: after a reload the first press used
@@ -29,22 +32,32 @@ try {
   const saved = JSON.parse(localStorage.getItem(VOL_STEP_KEY) || "{}");
   for (const k in saved) {
     const v = +saved[k];
-    if (v >= 0.001 && v <= 0.2) VOL_STEP[k] = v;
+    /* reject old partial-echo artefacts (e.g. 0.0025 from a multi-tap
+       echo divided by the wrong tap count) */
+    if (v >= 0.005 && v <= 0.12) VOL_STEP[k] = v;
   }
 } catch (e) {}
 function volSaveSteps() {
   try { localStorage.setItem(VOL_STEP_KEY, JSON.stringify(VOL_STEP)); }
   catch (e) {}
 }
-/* the device's own step: learned echo first, then HA's published
-   volume_step, then the historic 5% nominal guess */
-function volStepOf(le) {
+/* a KNOWN device step: learned echo first, then HA's published
+   volume_step; null means we have no device-specific value yet */
+function volKnownStep(le) {
   const seen = +VOL_STEP[le];
-  if (seen >= 0.001 && seen <= 0.2) return seen;
+  if (seen >= 0.005 && seen <= 0.12) return seen;
   const a = (S.states.get(le) || {}).a || {};
   const attr = +a.volume_step;
   if (attr >= 0.001 && attr <= 0.2) return attr;
-  return 0.05;
+  return null;
+}
+/* the optimistic guess uses the known step, else the historic 5% */
+function volStepOf(le) { return volKnownStep(le) || 0.05; }
+/* direct sets snap to the device's step (0.5% when unknown) so a
+   slider can never send an impossible 48.8 / 48.3 */
+function volSnap(le, v) {
+  const step = volKnownStep(le) || 0.005;
+  return Math.max(0, Math.min(1, Math.round(v / step) * step));
 }
 /* direct sets (sliders, steppers) cancel a live key-path optimism */
 function volCancel(le) { delete VOL_OPT[le]; }
@@ -54,7 +67,10 @@ function volNudgeOpt(le, dir) {
   const now = Date.now();
   let o = VOL_OPT[le];
   if (!o || now >= o.until)
-    o = VOL_OPT[le] = { truth0: cur.a.volume_level, taps: 0, v: cur.a.volume_level };
+    o = VOL_OPT[le] = {
+      truth0: cur.a.volume_level, taps: 0, v: cur.a.volume_level,
+      dir: dir, until: 0
+    };
   o.taps += 1;
   const step = volStepOf(le);
   o.v = Math.max(0, Math.min(1, o.v + (dir === "up" ? step : -step)));
@@ -69,10 +85,18 @@ function volHeld(le, l) {
   if (!o) return l;
   if (Date.now() >= o.until) { delete VOL_OPT[le]; return l; }
   if (l != null && Math.abs(l - o.v) > 0.001) {
-    const est = Math.abs(l - o.truth0) / Math.max(1, o.taps);
-    if (est >= 0.001 && est <= 0.12) {
-      VOL_STEP[le] = Math.round(est * 10000) / 10000;
-      volSaveSteps();
+    /* learn ONLY from an unambiguous single-tap session in the same
+       direction: a fast multi-tap echo may reflect one of several
+       commands, and dividing by the current tap count invented
+       impossible steps like 0.25% (48.8 from 49) */
+    const moved = l - o.truth0;
+    const dir = o.dir === "up" ? 1 : -1;
+    if (o.taps === 1 && moved * dir > 0) {
+      const est = Math.abs(moved);
+      if (est >= 0.005 && est <= 0.12) {
+        VOL_STEP[le] = Math.round(est * 10000) / 10000;
+        volSaveSteps();
+      }
     }
     return o.v;
   }
@@ -205,7 +229,7 @@ WIDGETS.volume = {
            round-trip */
         const le = resolveEntity(t && t.level_entity) || resolveEntity(t.entity);
         volCancel(le);
-        const nv = volRound(f), cur = S.states.get(le);
+        const nv = volSnap(le, f), cur = S.states.get(le);
         if (cur && cur.a) cur.a.volume_level = nv;
         /* the center % follows the finger */
         const pc = el.querySelector(".volpct");

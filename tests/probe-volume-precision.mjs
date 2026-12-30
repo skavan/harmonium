@@ -17,6 +17,9 @@ const STATES = {
   'media_player.attr': { s: 'on', a: {
     friendly_name: 'Attr AVR', volume_level: 0.49, volume_step: 0.005,
     is_volume_muted: false, supported_features: 84351 } },
+  'media_player.rapid': { s: 'on', a: {
+    friendly_name: 'Rapid AVR', volume_level: 0.49,
+    is_volume_muted: false, supported_features: 84351 } },
   'select.harmonium_den_activity': { s: 'listen', a: { options: ['listen', 'off'] } },
 };
 const CONFIG = {
@@ -91,13 +94,13 @@ const tilePct = () => p.evaluate(() =>
 const osdPct = () => p.evaluate(() =>
   document.querySelector('.vosd-pct')?.textContent.trim());
 
-r.initial = await tilePct();                     /* 49% */
+r.initial = await tilePct();                     /* 49.0% */
 r.fmt = await p.evaluate(() => [pct(0.49), pct(0.495), pct(0.5)]);
 
 /* 1 · first press: truth stays in state, OSD opens optimistically */
 await p.evaluate(() => act('vol_up', true));
 await p.waitForTimeout(120);
-r.firstOsd = await osdPct();                     /* 54% (no step known yet) */
+r.firstOsd = await osdPct();                     /* 54.0% (no step known yet) */
 r.firstState = await p.evaluate(() =>
   S.states.get('media_player.avr').a.volume_level); /* still 0.49 */
 
@@ -105,7 +108,7 @@ r.firstState = await p.evaluate(() =>
        the dial holds optimism briefly, learns .005, then adopts truth */
 await p.evaluate(() => window._echo('media_player.avr', { volume_level: 0.495 }));
 await p.waitForTimeout(150);
-r.echoOsd = await osdPct();                      /* 54% held */
+r.echoOsd = await osdPct();                      /* 54.0% held */
 r.echoState = await p.evaluate(() =>
   S.states.get('media_player.avr').a.volume_level); /* 0.495 preserved */
 await p.waitForTimeout(1850);
@@ -159,18 +162,43 @@ r.attrOsd = await osdPct();                      /* 49.5% */
 r.attrCalls = await p.evaluate(() =>
   window._calls.filter(c => c.service === 'volume_up')
     .map(c => (c.target && c.target.entity_id) || ''));
+await p.evaluate(() => { if (S.osd && S.osd.active) osdDismiss(); });
+await p.waitForTimeout(100);
+
+/* 6 · rapid taps may produce a partial echo: it must NEVER be saved
+       as an impossible fractional step (49 -> 48.8 / 48.3 bug). */
+await p.evaluate(() => {
+  CONFIG.activities.listen.context.volume = 'media_player.rapid';
+  S.states.set('media_player.rapid',
+    JSON.parse(JSON.stringify(window._STATES['media_player.rapid'])));
+  navigate('den');
+  navigate('controller:m');
+});
+await p.waitForTimeout(250);
+await p.evaluate(() => { act('vol_down', true); act('vol_down', true); });
+await p.waitForTimeout(120);
+r.rapidHeld = await osdPct();                    /* 39.0% (2 x nominal 5%) */
+await p.evaluate(() => window._echo('media_player.rapid', { volume_level: 0.485 }));
+await p.waitForTimeout(150);
+r.rapidEcho = await osdPct();
+r.rapidSaved = await p.evaluate(() =>
+  JSON.parse(localStorage.getItem('hakr_vol_step') || '{}')['media_player.rapid']);
+await p.waitForTimeout(1850);
+await p.evaluate(() => renderStates());
+await p.waitForTimeout(100);
+r.rapidSettled = await osdPct();                 /* truth 48.5% */
 
 const fails = [];
 const expect = (name, cond, got) => {
   if (!cond) fails.push(name + (got !== undefined ? ' — got ' + JSON.stringify(got) : ''));
 };
-expect('initial tile shows 49%', r.initial === '49%', r.initial);
-expect('pct keeps half-percent precision',
-  r.fmt[0] === '49%' && r.fmt[1] === '49.5%' && r.fmt[2] === '50%', r.fmt);
+expect('initial tile shows 49.0%', r.initial === '49.0%', r.initial);
+expect('pct keeps half-percent precision with one decimal',
+  r.fmt[0] === '49.0%' && r.fmt[1] === '49.5%' && r.fmt[2] === '50.0%', r.fmt);
 expect('first press without a known step still nudges optimistically',
-  r.firstOsd === '54%', r.firstOsd);
+  r.firstOsd === '54.0%', r.firstOsd);
 expect('echo inside the hold keeps the optimistic display',
-  r.echoOsd === '54%', r.echoOsd);
+  r.echoOsd === '54.0%', r.echoOsd);
 expect('optimism does not overwrite HA truth in state',
   Math.abs(r.firstState - 0.49) < 1e-9, r.firstState);
 expect('echo truth is preserved during the hold',
@@ -180,7 +208,7 @@ expect('state stays at truth after settling',
   Math.abs(r.settledState - 0.495) < 1e-9, r.settledState);
 expect('half-percent step learned and saved', Math.abs(r.savedStep - 0.005) < 1e-9, r.savedStep);
 expect('volume tile distinguishes 49.5 vs 49',
-  r.tile495 === '49.5%' && r.tile49 === '49%' && r.tile495b === '49.5%',
+  r.tile495 === '49.5%' && r.tile49 === '49.0%' && r.tile495b === '49.5%',
   { a: r.tile495, b: r.tile49, c: r.tile495b });
 expect('learned step survives reload', Math.abs(r.afterReloadStep - 0.005) < 1e-9, r.afterReloadStep);
 expect('first press after reload is accurate (49.5%, not 54%)',
@@ -190,6 +218,13 @@ expect('published volume_step makes the first press accurate',
 expect('commands still target the driven entity',
   r.attrCalls.length >= 1 && r.attrCalls.every(x => x === 'media_player.attr'),
   r.attrCalls);
+expect('rapid multi-tap still displays optimistically, consistently decimal',
+  r.rapidHeld === '39.0%' && r.rapidEcho === '39.0%',
+  { held: r.rapidHeld, echo: r.rapidEcho });
+expect('partial echo never saves a fractional local step',
+  r.rapidSaved === undefined, r.rapidSaved);
+expect('rapid taps settle on the real 48.5% value',
+  r.rapidSettled === '48.5%', r.rapidSettled);
 
 console.log(JSON.stringify({ r, fails, errs }));
 if (fails.length || errs.length) process.exitCode = 1;
