@@ -20,7 +20,34 @@ const volMuted = (e, t) => {
      increment (|echo − start| / taps), so the next tap's optimism
      matches reality and there is nothing left to snap. */
 const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps} */
+const VOL_STEP_KEY = "hakr_vol_step";
 const VOL_STEP = {};   /* level-entity → learned device step */
+/* Learned steps survive a restart: after a reload the first press used
+   to fall back to the 5% nominal guess until an echo taught it again —
+   on a 0.5%-step AVR the whole first readout was wrong. */
+try {
+  const saved = JSON.parse(localStorage.getItem(VOL_STEP_KEY) || "{}");
+  for (const k in saved) {
+    const v = +saved[k];
+    if (v >= 0.001 && v <= 0.2) VOL_STEP[k] = v;
+  }
+} catch (e) {}
+function volSaveSteps() {
+  try { localStorage.setItem(VOL_STEP_KEY, JSON.stringify(VOL_STEP)); }
+  catch (e) {}
+}
+/* the device's own step: learned echo first, then HA's published
+   volume_step, then the historic 5% nominal guess */
+function volStepOf(le) {
+  const seen = +VOL_STEP[le];
+  if (seen >= 0.001 && seen <= 0.2) return seen;
+  const a = (S.states.get(le) || {}).a || {};
+  const attr = +a.volume_step;
+  if (attr >= 0.001 && attr <= 0.2) return attr;
+  return 0.05;
+}
+/* direct sets (sliders, steppers) cancel a live key-path optimism */
+function volCancel(le) { delete VOL_OPT[le]; }
 function volNudgeOpt(le, dir) {
   const cur = S.states.get(le);
   if (!cur || !cur.a || cur.a.volume_level == null) return;
@@ -29,10 +56,11 @@ function volNudgeOpt(le, dir) {
   if (!o || now >= o.until)
     o = VOL_OPT[le] = { truth0: cur.a.volume_level, taps: 0, v: cur.a.volume_level };
   o.taps += 1;
-  const step = VOL_STEP[le] || 0.05;
+  const step = volStepOf(le);
   o.v = Math.max(0, Math.min(1, o.v + (dir === "up" ? step : -step)));
   o.until = now + 1800;
-  cur.a.volume_level = o.v;
+  /* truth stays in S.states — only display reads the held value, so
+     an echo can never be overwritten by the optimistic guess */
 }
 /* called from render(): returns the level to DISPLAY, learning the
    device step from any echo that lands inside the hold window */
@@ -42,10 +70,10 @@ function volHeld(le, l) {
   if (Date.now() >= o.until) { delete VOL_OPT[le]; return l; }
   if (l != null && Math.abs(l - o.v) > 0.001) {
     const est = Math.abs(l - o.truth0) / Math.max(1, o.taps);
-    if (est >= 0.005 && est <= 0.12) VOL_STEP[le] = est;
-    /* re-assert so every reader (sub, meter) agrees while holding */
-    const cur = S.states.get(le);
-    if (cur && cur.a) cur.a.volume_level = o.v;
+    if (est >= 0.001 && est <= 0.12) {
+      VOL_STEP[le] = Math.round(est * 10000) / 10000;
+      volSaveSteps();
+    }
     return o.v;
   }
   return l;
@@ -67,7 +95,10 @@ WIDGETS.volume = {
        row shares). The title line is the name, nothing else. */
     sub: () => "",
     isOn: e => st(e).s !== "off",
-    meter: (e, t) => st(lvlEnt(e, t)).a.volume_level || 0,
+    meter: (e, t) => {
+      const le = lvlEnt(e, t);
+      return volHeld(le, st(le).a.volume_level) || 0;
+    },
     /* NO MORE CAPTURE (2026-08-20 field round 4 — Suresh, volume
        tile focused: "DPad Up and Dpad Dn change the volume. They
        shouldn't — they should nav, like always. But DPad left and
@@ -173,17 +204,18 @@ WIDGETS.volume = {
            title line and any sibling meter follow the finger, not the
            round-trip */
         const le = resolveEntity(t && t.level_entity) || resolveEntity(t.entity);
-        const cur = S.states.get(le);
-        if (cur && cur.a) cur.a.volume_level = Math.round(f * 100) / 100;
+        volCancel(le);
+        const nv = volRound(f), cur = S.states.get(le);
+        if (cur && cur.a) cur.a.volume_level = nv;
         /* the center % follows the finger */
         const pc = el.querySelector(".volpct");
-        if (pc) pc.textContent = Math.round(f * 100) + "%";
+        if (pc) pc.textContent = pct(nv);
         const now = Date.now();
-        if ((final || now - (sl._t || 0) > 150) && f !== sl._lastF) {
-          sl._t = now; sl._lastF = f;
+        if ((final || now - (sl._t || 0) > 150) && nv !== sl._lastV) {
+          sl._t = now; sl._lastV = nv;
           renderStates();
           callService("media_player", "volume_set",
-            { volume_level: Math.round(f * 100) / 100 }, resolveEntity(t.entity));
+            { volume_level: nv }, resolveEntity(t.entity));
         }
       };
       wireSlider(sl, apply, "h");   // intent-gated: vertical swipes scroll

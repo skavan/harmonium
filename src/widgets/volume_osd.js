@@ -37,7 +37,7 @@ WIDGETS.volume_osd = {
     const pc = el.querySelector(".vosd-pct");
     if (pc) pc.innerHTML = m
       ? `<span class="material-symbols-outlined vmute">volume_off</span>`
-      : (l != null ? Math.round(f * 100) + "%" : "–");
+      : (l != null ? pct(l) : "–");
     el.classList.toggle("muted", m);
     /* the name: an authored label wins; an explicit "" hides it; no
        label at all = the target's own name (the stock spelling), so a

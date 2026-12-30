@@ -32,10 +32,15 @@ const STEP_KINDS = {
     set: (e, v) => callService("light", "turn_on", { brightness_pct: v }, e)
   },
   volume: {
-    get: e => Math.round((st(e).a.volume_level || 0) * 100),
-    fmt: v => (v != null ? v : 0) + "%", step: 3, min: 0, max: 100, slider: "h",
-    loc: (e, v) => { const c = S.states.get(e); if (c && c.a) c.a.volume_level = v / 100; },
-    set: (e, v) => callService("media_player", "volume_set", { volume_level: v / 100 }, e)
+    get: e => {
+      const l = volHeld(e, st(e).a.volume_level);
+      return l == null ? null : Math.round(l * 1000) / 10;
+    },
+    fmt: v => (v != null ? pct(v / 100) : "–"), step: 3, min: 0, max: 100, slider: "h",
+    loc: (e, v) => { const c = S.states.get(e); if (c && c.a)
+      c.a.volume_level = volRound(v / 100); },
+    set: (e, v) => callService("media_player", "volume_set",
+      { volume_level: volRound(v / 100) }, e)
   },
   percentage: {
     get: e => { const p = st(e).a.percentage; return p != null ? p : 0; },
