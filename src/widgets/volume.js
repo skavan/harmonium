@@ -23,7 +23,7 @@ const volMuted = (e, t) => {
      reflect only some of the queued commands and would invent
      impossible steps. */
 const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps, dir} */
-const VOL_STEP_KEY = "hakr_vol_step";
+const VOL_STEP_KEY = "hakr_vol_step_v2";
 const VOL_STEP = {};   /* level-entity → learned device step */
 /* Learned steps survive a restart: after a reload the first press used
    to fall back to the 5% nominal guess until an echo taught it again —
@@ -38,17 +38,26 @@ try {
   }
 } catch (e) {}
 function volSaveSteps() {
-  try { localStorage.setItem(VOL_STEP_KEY, JSON.stringify(VOL_STEP)); }
-  catch (e) {}
+  try {
+    localStorage.setItem(VOL_STEP_KEY, JSON.stringify(VOL_STEP));
+    localStorage.removeItem("hakr_vol_step");
+  } catch (e) {}
 }
-/* a KNOWN device step: learned echo first, then HA's published
-   volume_step; null means we have no device-specific value yet */
-function volKnownStep(le) {
-  const seen = +VOL_STEP[le];
-  if (seen >= 0.005 && seen <= 0.12) return seen;
+function volPublishedStep(le) {
   const a = (S.states.get(le) || {}).a || {};
   const attr = +a.volume_step;
-  if (attr >= 0.001 && attr <= 0.2) return attr;
+  return attr >= 0.001 && attr <= 0.2 ? attr : null;
+}
+/* a KNOWN device step: learned echo first, then HA's published
+   volume_step; null means we have no device-specific value yet.
+   A stored learned value wildly larger than the published step is
+   old corruption — never let it override the integration's step. */
+function volKnownStep(le) {
+  const pub = volPublishedStep(le);
+  const seen = +VOL_STEP[le];
+  const seenOk = seen >= 0.005 && seen <= 0.12;
+  if (seenOk && (pub == null || seen <= pub * 2 + 1e-9)) return seen;
+  if (pub != null) return pub;
   return null;
 }
 /* the optimistic guess uses the known step, else the historic 5% */
@@ -85,12 +94,22 @@ function volHeld(le, l) {
   if (!o) return l;
   if (Date.now() >= o.until) { delete VOL_OPT[le]; return l; }
   if (l != null && Math.abs(l - o.v) > 0.001) {
+    const moved = l - o.truth0;
+    const dir = o.dir === "up" ? 1 : -1;
+    const planned = Math.abs(o.v - o.truth0);
+    const step = volStepOf(le);
+    /* An echo beyond the optimistic target means the baseline HA
+       state was stale (e.g. a restored value right after a restart)
+       or the device jumped externally: adopt truth NOW, don't hold
+       the wrong guess for the hold window and don't learn from it. */
+    if (moved * dir > planned + Math.max(0.002, step * 0.5)) {
+      delete VOL_OPT[le];
+      return l;
+    }
     /* learn ONLY from an unambiguous single-tap session in the same
        direction: a fast multi-tap echo may reflect one of several
        commands, and dividing by the current tap count invented
        impossible steps like 0.25% (48.8 from 49) */
-    const moved = l - o.truth0;
-    const dir = o.dir === "up" ? 1 : -1;
     if (o.taps === 1 && moved * dir > 0) {
       const est = Math.abs(moved);
       if (est >= 0.005 && est <= 0.12) {

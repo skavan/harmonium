@@ -20,6 +20,9 @@ const STATES = {
   'media_player.rapid': { s: 'on', a: {
     friendly_name: 'Rapid AVR', volume_level: 0.49,
     is_volume_muted: false, supported_features: 84351 } },
+  'media_player.stale': { s: 'on', a: {
+    friendly_name: 'Stale AVR', volume_level: 0.54, volume_step: 0.005,
+    is_volume_muted: false, supported_features: 84351 } },
   'select.harmonium_den_activity': { s: 'listen', a: { options: ['listen', 'off'] } },
 };
 const CONFIG = {
@@ -118,7 +121,7 @@ r.settledOsd = await osdPct();                   /* 49.5% */
 r.settledState = await p.evaluate(() =>
   S.states.get('media_player.avr').a.volume_level);
 r.savedStep = await p.evaluate(() =>
-  JSON.parse(localStorage.getItem('hakr_vol_step') || '{}')['media_player.avr']);
+  JSON.parse(localStorage.getItem('hakr_vol_step_v2') || '{}')['media_player.avr']);
 
 /* 3 · dismiss: tile differentiates 49 vs 49.5 */
 await p.evaluate(() => { if (S.osd && S.osd.active) osdDismiss(); });
@@ -138,7 +141,7 @@ await p.waitForTimeout(900);
 await p.evaluate(() => navigate('controller:m'));
 await p.waitForTimeout(300);
 r.afterReloadStep = await p.evaluate(() =>
-  JSON.parse(localStorage.getItem('hakr_vol_step') || '{}')['media_player.avr']);
+  JSON.parse(localStorage.getItem('hakr_vol_step_v2') || '{}')['media_player.avr']);
 await p.evaluate(() => act('vol_up', true));
 await p.waitForTimeout(120);
 r.reloadOsd = await osdPct();                    /* 49.5% */
@@ -182,11 +185,33 @@ await p.evaluate(() => window._echo('media_player.rapid', { volume_level: 0.485 
 await p.waitForTimeout(150);
 r.rapidEcho = await osdPct();
 r.rapidSaved = await p.evaluate(() =>
-  JSON.parse(localStorage.getItem('hakr_vol_step') || '{}')['media_player.rapid']);
+  JSON.parse(localStorage.getItem('hakr_vol_step_v2') || '{}')['media_player.rapid']);
 await p.waitForTimeout(1850);
 await p.evaluate(() => renderStates());
 await p.waitForTimeout(100);
 r.rapidSettled = await osdPct();                 /* truth 48.5% */
+await p.evaluate(() => { if (S.osd && S.osd.active) osdDismiss(); });
+await p.waitForTimeout(100);
+
+/* 7 · stale restored baseline (54%) after a restart, real receiver
+       48.5%: the echo beyond the optimistic target must adopt truth
+       immediately instead of holding 53.5%. */
+await p.evaluate(() => {
+  CONFIG.activities.listen.context.volume = 'media_player.stale';
+  S.states.set('media_player.stale',
+    JSON.parse(JSON.stringify(window._STATES['media_player.stale'])));
+  navigate('den');
+  navigate('controller:m');
+});
+await p.waitForTimeout(250);
+await p.evaluate(() => act('vol_down', true));
+await p.waitForTimeout(120);
+r.staleOpen = await osdPct();                    /* 53.5% from stale 54.0 */
+await p.evaluate(() => window._echo('media_player.stale', { volume_level: 0.485 }));
+await p.waitForTimeout(120);
+r.staleEcho = await osdPct();                    /* immediately 48.5% */
+r.staleStep = await p.evaluate(() =>
+  JSON.parse(localStorage.getItem('hakr_vol_step_v2') || '{}')['media_player.stale']);
 
 const fails = [];
 const expect = (name, cond, got) => {
@@ -225,6 +250,11 @@ expect('partial echo never saves a fractional local step',
   r.rapidSaved === undefined, r.rapidSaved);
 expect('rapid taps settle on the real 48.5% value',
   r.rapidSettled === '48.5%', r.rapidSettled);
+expect('stale baseline opens optimistically, then adopts truth immediately',
+  r.staleOpen === '53.5%' && r.staleEcho === '48.5%',
+  { open: r.staleOpen, echo: r.staleEcho });
+expect('stale echo is not learned as a fake 5.5% step',
+  r.staleStep === undefined, r.staleStep);
 
 console.log(JSON.stringify({ r, fails, errs }));
 if (fails.length || errs.length) process.exitCode = 1;
