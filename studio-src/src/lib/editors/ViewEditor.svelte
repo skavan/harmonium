@@ -224,6 +224,17 @@
   });
   const KEYS = ["up", "down", "left", "right", "select", "back", "home", "power",
     "menu", "vol_up", "vol_down", "mute", "ch_up", "ch_down"];
+  /* VOLUME OSD (design-volume-osd): pages only OPT OUT ("none") —
+     the choice of OSD controller lives on the activity, then the
+     workspace default. The options list is every OSD-marked
+     controller; blank = inherit. */
+  const osdOptions = $derived([
+    { value: "", label: "Inherit (activity, then workspace default)" },
+    { value: "none", label: "None — volume keys show nothing here" },
+    ...Object.entries(app.draft?.controllers || {})
+      .filter(([cid, c]) => c.osd && cid !== screenId)
+      .map(([cid, c]) => ({ value: "controller:" + cid, label: c.name || cid })),
+  ]);
 
   function newTile(tiles) {
     /* a device STARTS with a name and an entity — everything else
@@ -451,6 +462,27 @@
       <Field label="Home key" hint="where the Home key goes; also nests this page under it">
         <Select bind:value={scr.parent} options={homeTargets} allowEmpty />
       </Field>
+      {#if scr.osd}
+        <!-- THIS controller IS a volume OSD (design-volume-osd): the
+             auto-dismiss timeout is its one setting besides the
+             tile's label/icon (the clone's customization surface) -->
+        <Field label="Auto-dismiss (seconds)" hint="how long after the last volume press the readout closes">
+          <Input type="number" min="0.5" max="30" step="0.5"
+            value={scr.osd.seconds ?? 2}
+            oninput={(e) => { const n = parseFloat(e.target.value);
+              if (n > 0) scr.osd.seconds = n; else delete scr.osd.seconds; }} />
+        </Field>
+      {:else if !isDevicePage}
+        <!-- VOLUME OSD (design-volume-osd): pages only OPT OUT — the
+             choice of OSD controller lives on the activity, then the
+             workspace default. An OSD controller itself never gets
+             this field (it is the readout, not an opener). -->
+        <Field label="Volume OSD" hint="the big volume readout the volume keys open from this view — Inherit falls to the activity, then the workspace default">
+          <Select value={scr.volume_osd ?? ""} options={osdOptions}
+            onchange={(e) => { const v = e.target.value;
+              if (v) scr.volume_osd = v; else delete scr.volume_osd; }} />
+        </Field>
+      {/if}
       <div class="flex items-end pb-1.5">
         <Switch
           checked={!!scr.drawer}

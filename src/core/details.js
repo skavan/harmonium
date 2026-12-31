@@ -32,10 +32,15 @@ const STEP_KINDS = {
     set: (e, v) => callService("light", "turn_on", { brightness_pct: v }, e)
   },
   volume: {
-    get: e => Math.round((st(e).a.volume_level || 0) * 100),
-    fmt: v => (v != null ? v : 0) + "%", step: 3, min: 0, max: 100, slider: "h",
-    loc: (e, v) => { const c = S.states.get(e); if (c && c.a) c.a.volume_level = v / 100; },
-    set: (e, v) => callService("media_player", "volume_set", { volume_level: v / 100 }, e)
+    get: e => {
+      const l = volHeld(e, st(e).a.volume_level);
+      return l == null ? null : Math.round(l * 1000) / 10;
+    },
+    fmt: v => (v != null ? pct(v / 100) : "–"), step: 3, min: 0, max: 100, slider: "h",
+    loc: (e, v) => { const c = S.states.get(e); if (c && c.a)
+      c.a.volume_level = volRound(v / 100); },
+    set: (e, v) => callService("media_player", "volume_set",
+      { volume_level: volRound(v / 100) }, e)
   },
   percentage: {
     get: e => { const p = st(e).a.percentage; return p != null ? p : 0; },
@@ -354,6 +359,13 @@ function detailScreen(eid) {
     tiles,
     initial_focus: tiles.some(t => t.id === "ds") ? "ds" : tiles[0].id
   };
+  /* VOLUME IS VOLUME (design-volume-osd, review): on a page whose VOL
+     keys adjust something that is NOT volume (brightness, setpoint,
+     position, fan %, number), the volume OSD is a lie — opt it out
+     outright. media_player detail pages stay eligible: their VOL keys
+     really do volume (and report the VIEWED player, not the AVR). */
+  if (DETAIL_VOL_KIND[eid.split(".")[0]] !== "volume")
+    scr.volume_osd = "none";
   /* THE TAKEOVER (2026-09-04, design-device-takeover — the forum ask:
      "if I click on the Sony TV from the cast, all roles switch to the
      Sony TV"; Suresh: the porch Samsung's tile showed none of it, so
@@ -587,6 +599,25 @@ function screenOf(id) {
     return speakerGroupScreen(id.slice(7));   /* a speaker group (v0.83.7) */
   if (typeof id === "string" && id.startsWith("controller:")) {
     const c = (CONFIG && CONFIG.controllers && CONFIG.controllers[id.slice(11)]) || null;
+    /* OSD SESSION BINDING (design-volume-osd): while a volume session
+       is live, the drawer's volume_osd tiles bind to the target the
+       key ACTUALLY drove — the session's command target and its
+       readout (the ARC split says they can differ) — never the
+       drawer's own $context guess, which the drawer law would point
+       at the opener's activity. A bare $context binding only ever
+       shows in the Studio preview, where no session exists. */
+    if (c && typeof S !== "undefined" && S.osd && S.osd.active &&
+        S.osd.screenId === id) {
+      const osdSub = t => t && t.type === "volume_osd"
+        ? Object.assign({}, t,
+            { entity: S.osd.target, level_entity: S.osd.readout }) : t;
+      const oc = Object.assign({}, c);
+      if (Array.isArray(oc.tiles)) oc.tiles = oc.tiles.map(osdSub);
+      if (Array.isArray(oc.sections))
+        oc.sections = oc.sections.map(s => s && Array.isArray(s.tiles)
+          ? Object.assign({}, s, { tiles: s.tiles.map(osdSub) }) : s);
+      return oc;
+    }
     /* A DEVICE VARIANT AS A SURFACE (2026-09-05 — Suresh's minimal-TV
        flow: clone the Media Device page for the Samsung, then point
        the ACTIVITY at the clone). An entity-bound domain variant

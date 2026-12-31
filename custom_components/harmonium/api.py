@@ -859,6 +859,24 @@ def validate_config(config) -> list[str]:
             ref = (activity or {}).get(slot)
             if isinstance(ref, str) and ref.startswith("sequence:") and ref[9:] not in sequences:
                 problems.append(f"activity '{aid}' {slot} references unknown sequence '{ref[9:]}'")
+    # VOLUME OSD (design-volume-osd): the pointer may sit on pages,
+    # controllers, activities, or the workspace default. "none" is the
+    # opt-out; anything else must resolve to a controller marked `osd`.
+    def check_osd(owner: str, v) -> None:
+        if not isinstance(v, str) or not v or v == "none":
+            return
+        cid = v[len("controller:"):] if v.startswith("controller:") else v
+        target = controllers.get(cid)
+        if target is None:
+            problems.append(f"{owner} volume_osd references unknown controller '{v}'")
+        elif not isinstance(target, dict) or not target.get("osd"):
+            problems.append(
+                f"{owner} volume_osd references controller '{v}' which is not an OSD (no osd marker)")
+    for aid, activity in activities.items():
+        check_osd(f"activity '{aid}'", (activity or {}).get("volume_osd"))
+    for sid, screen in {**screens, **controllers}.items():
+        check_osd(f"screen '{sid}'", (screen or {}).get("volume_osd"))
+    check_osd("global", (config.get("global") or {}).get("volume_osd"))
     for sid, screen in {**screens, **controllers}.items():
         parent = (screen or {}).get("parent")
         if parent and parent not in navigable:

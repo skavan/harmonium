@@ -16,23 +16,76 @@ const volMuted = (e, t) => {
    · a HOLD window: while taps are fresh (1.8s), an echo that
      disagrees is noted but the display keeps the optimistic value —
      truth is adopted the moment the window lapses;
-   · a LEARNED step: the first echo teaches the device's real
-     increment (|echo − start| / taps), so the next tap's optimism
-     matches reality and there is nothing left to snap. */
-const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps} */
+   · a LEARNED step: an unambiguous single-tap echo teaches the
+     device's real increment (persisted across restarts), so the next
+     tap's optimism matches reality and there is nothing left to snap.
+     Multi-tap echoes are never divided by the tap count — they may
+     reflect only some of the queued commands and would invent
+     impossible steps. */
+const VOL_OPT = {};    /* level-entity → {v, until, truth0, taps, dir} */
+const VOL_STEP_KEY = "hakr_vol_step_v2";
 const VOL_STEP = {};   /* level-entity → learned device step */
+/* Learned steps survive a restart: after a reload the first press used
+   to fall back to the 5% nominal guess until an echo taught it again —
+   on a 0.5%-step AVR the whole first readout was wrong. */
+try {
+  const saved = JSON.parse(localStorage.getItem(VOL_STEP_KEY) || "{}");
+  for (const k in saved) {
+    const v = +saved[k];
+    /* reject old partial-echo artefacts (e.g. 0.0025 from a multi-tap
+       echo divided by the wrong tap count) */
+    if (v >= 0.005 && v <= 0.12) VOL_STEP[k] = v;
+  }
+} catch (e) {}
+function volSaveSteps() {
+  try {
+    localStorage.setItem(VOL_STEP_KEY, JSON.stringify(VOL_STEP));
+    localStorage.removeItem("hakr_vol_step");
+  } catch (e) {}
+}
+function volPublishedStep(le) {
+  const a = (S.states.get(le) || {}).a || {};
+  const attr = +a.volume_step;
+  return attr >= 0.001 && attr <= 0.2 ? attr : null;
+}
+/* a KNOWN device step: learned echo first, then HA's published
+   volume_step; null means we have no device-specific value yet.
+   A stored learned value wildly larger than the published step is
+   old corruption — never let it override the integration's step. */
+function volKnownStep(le) {
+  const pub = volPublishedStep(le);
+  const seen = +VOL_STEP[le];
+  const seenOk = seen >= 0.005 && seen <= 0.12;
+  if (seenOk && (pub == null || seen <= pub * 2 + 1e-9)) return seen;
+  if (pub != null) return pub;
+  return null;
+}
+/* the optimistic guess uses the known step, else the historic 5% */
+function volStepOf(le) { return volKnownStep(le) || 0.05; }
+/* direct sets snap to the device's step (0.5% when unknown) so a
+   slider can never send an impossible 48.8 / 48.3 */
+function volSnap(le, v) {
+  const step = volKnownStep(le) || 0.005;
+  return Math.max(0, Math.min(1, Math.round(v / step) * step));
+}
+/* direct sets (sliders, steppers) cancel a live key-path optimism */
+function volCancel(le) { delete VOL_OPT[le]; }
 function volNudgeOpt(le, dir) {
   const cur = S.states.get(le);
   if (!cur || !cur.a || cur.a.volume_level == null) return;
   const now = Date.now();
   let o = VOL_OPT[le];
   if (!o || now >= o.until)
-    o = VOL_OPT[le] = { truth0: cur.a.volume_level, taps: 0, v: cur.a.volume_level };
+    o = VOL_OPT[le] = {
+      truth0: cur.a.volume_level, taps: 0, v: cur.a.volume_level,
+      dir: dir, until: 0
+    };
   o.taps += 1;
-  const step = VOL_STEP[le] || 0.05;
+  const step = volStepOf(le);
   o.v = Math.max(0, Math.min(1, o.v + (dir === "up" ? step : -step)));
   o.until = now + 1800;
-  cur.a.volume_level = o.v;
+  /* truth stays in S.states — only display reads the held value, so
+     an echo can never be overwritten by the optimistic guess */
 }
 /* called from render(): returns the level to DISPLAY, learning the
    device step from any echo that lands inside the hold window */
@@ -41,11 +94,29 @@ function volHeld(le, l) {
   if (!o) return l;
   if (Date.now() >= o.until) { delete VOL_OPT[le]; return l; }
   if (l != null && Math.abs(l - o.v) > 0.001) {
-    const est = Math.abs(l - o.truth0) / Math.max(1, o.taps);
-    if (est >= 0.005 && est <= 0.12) VOL_STEP[le] = est;
-    /* re-assert so every reader (sub, meter) agrees while holding */
-    const cur = S.states.get(le);
-    if (cur && cur.a) cur.a.volume_level = o.v;
+    const moved = l - o.truth0;
+    const dir = o.dir === "up" ? 1 : -1;
+    const planned = Math.abs(o.v - o.truth0);
+    const step = volStepOf(le);
+    /* An echo beyond the optimistic target means the baseline HA
+       state was stale (e.g. a restored value right after a restart)
+       or the device jumped externally: adopt truth NOW, don't hold
+       the wrong guess for the hold window and don't learn from it. */
+    if (moved * dir > planned + Math.max(0.002, step * 0.5)) {
+      delete VOL_OPT[le];
+      return l;
+    }
+    /* learn ONLY from an unambiguous single-tap session in the same
+       direction: a fast multi-tap echo may reflect one of several
+       commands, and dividing by the current tap count invented
+       impossible steps like 0.25% (48.8 from 49) */
+    if (o.taps === 1 && moved * dir > 0) {
+      const est = Math.abs(moved);
+      if (est >= 0.005 && est <= 0.12) {
+        VOL_STEP[le] = Math.round(est * 10000) / 10000;
+        volSaveSteps();
+      }
+    }
     return o.v;
   }
   return l;
@@ -67,7 +138,10 @@ WIDGETS.volume = {
        row shares). The title line is the name, nothing else. */
     sub: () => "",
     isOn: e => st(e).s !== "off",
-    meter: (e, t) => st(lvlEnt(e, t)).a.volume_level || 0,
+    meter: (e, t) => {
+      const le = lvlEnt(e, t);
+      return volHeld(le, st(le).a.volume_level) || 0;
+    },
     /* NO MORE CAPTURE (2026-08-20 field round 4 — Suresh, volume
        tile focused: "DPad Up and Dpad Dn change the volume. They
        shouldn't — they should nav, like always. But DPad left and
@@ -173,17 +247,18 @@ WIDGETS.volume = {
            title line and any sibling meter follow the finger, not the
            round-trip */
         const le = resolveEntity(t && t.level_entity) || resolveEntity(t.entity);
-        const cur = S.states.get(le);
-        if (cur && cur.a) cur.a.volume_level = Math.round(f * 100) / 100;
+        volCancel(le);
+        const nv = volSnap(le, f), cur = S.states.get(le);
+        if (cur && cur.a) cur.a.volume_level = nv;
         /* the center % follows the finger */
         const pc = el.querySelector(".volpct");
-        if (pc) pc.textContent = Math.round(f * 100) + "%";
+        if (pc) pc.textContent = pct(nv);
         const now = Date.now();
-        if ((final || now - (sl._t || 0) > 150) && f !== sl._lastF) {
-          sl._t = now; sl._lastF = f;
+        if ((final || now - (sl._t || 0) > 150) && nv !== sl._lastV) {
+          sl._t = now; sl._lastV = nv;
           renderStates();
           callService("media_player", "volume_set",
-            { volume_level: Math.round(f * 100) / 100 }, resolveEntity(t.entity));
+            { volume_level: nv }, resolveEntity(t.entity));
         }
       };
       wireSlider(sl, apply, "h");   // intent-gated: vertical swipes scroll

@@ -30,9 +30,12 @@
      not destinations) */
   const scrName = (sid) => app.draft?.screens?.[sid]?.name || sid;
   const navControllers = $derived([
-    /* the LIBRARY leads (shared control surfaces) */
-    ...Object.entries(app.draft?.controllers || {}).map(([cid, c]) =>
-      ({ value: "controller:" + cid, label: c.name || cid })),
+    /* the LIBRARY leads (shared control surfaces). OSD drawers are
+       excluded (design-volume-osd): they are transient readouts the
+       volume keys open, never landing pages */
+    ...Object.entries(app.draft?.controllers || {})
+      .filter(([, c]) => !c.osd)
+      .map(([cid, c]) => ({ value: "controller:" + cid, label: c.name || cid })),
     /* legacy controller screens (custom pages) follow */
     ...screenIds
       .filter((sid) => isControllerScreen(app.draft.screens[sid]) && !app.draft.screens[sid].drawer)
@@ -41,6 +44,22 @@
   const navPages = $derived(screenIds
     .filter((sid) => !isControllerScreen(app.draft.screens[sid]) && !app.draft.screens[sid].drawer)
     .map((sid) => ({ value: sid, label: scrName(sid) })));
+  /* VOLUME OSD (design-volume-osd): which drawer the volume keys
+     open while this activity runs. Blank = the workspace default
+     (the stock Volume OSD, planted in every config); "none" = this
+     activity never shows one. */
+  const osdOptions = $derived([
+    { value: "", label: "Default (workspace Volume OSD)" },
+    { value: "none", label: "None — volume keys show nothing" },
+    ...Object.entries(app.draft?.controllers || {})
+      .filter(([, c]) => c.osd)
+      .map(([cid, c]) => ({ value: "controller:" + cid, label: c.name || cid })),
+  ]);
+  function setOsd(v) {
+    if (!v) delete a.volume_osd;
+    else a.volume_osd = v;
+    schedulePreview();
+  }
   /* CAST CURATION (v0.36): per-device "shows in Devices section"
      toggle — device_options[ent].tile = false hides the tile, the
      device stays wired to its roles. Default ON. */
@@ -578,6 +597,11 @@
                       : "screens." + a.screen)}>edit →</button>
               {/if}
             </div>
+          </Field></div>
+          <div class="min-w-[220px] flex-1"><Field label="Volume OSD" hint="the big volume readout the volume keys open while this activity runs">
+            <Select value={a.volume_osd ?? ""}
+              options={osdOptions}
+              onchange={(e) => setOsd(e.target.value)} />
           </Field></div>
         </div>
         {#if navCtrl}

@@ -84,7 +84,9 @@ function grpVolKey(e, t, d) {
     const cur = S.states.get(m);
     const v = cur && cur.a ? cur.a.volume_level : null;
     if (v == null) return;
-    const nv = Math.max(0, Math.min(1, Math.round((v + d * 0.05) * 100) / 100));
+    volCancel(m);
+    const step = volStepOf(m);
+    const nv = volSnap(m, v + (d > 0 ? step : -step));
     cur.a.volume_level = nv;
     callService("media_player", "volume_set", { volume_level: nv }, m);
   });
@@ -170,15 +172,16 @@ WIDGETS.grouping = {
           let f = (ev.clientX - r.left) / r.width;
           f = Math.max(0, Math.min(1, f));
           setFill(rs, f);
-          if (pcEl) pcEl.textContent = Math.round(f * 100) + "%";
-          const cur = S.states.get(m);
-          if (cur && cur.a) cur.a.volume_level = Math.round(f * 100) / 100;
+          volCancel(m);
+          const nv = volSnap(m, f), cur = S.states.get(m);
+          if (pcEl) pcEl.textContent = pct(nv);
+          if (cur && cur.a) cur.a.volume_level = nv;
           const now = Date.now();
-          if ((final || now - (rs._t || 0) > 150) && f !== rs._lastF) {
-            rs._t = now; rs._lastF = f;
+          if ((final || now - (rs._t || 0) > 150) && nv !== rs._lastF) {
+            rs._t = now; rs._lastF = nv;
             renderStates();
             callService("media_player", "volume_set",
-              { volume_level: Math.round(f * 100) / 100 }, m);
+              { volume_level: nv }, m);
           }
         };
         wireSlider(rs, rApply, "h");   // intent-gated: vertical swipes scroll
@@ -191,12 +194,8 @@ WIDGETS.grouping = {
           bt.addEventListener("click", ev => {
             ev.stopPropagation();
             const d = bt.dataset.rd;
-            const cur = S.states.get(m);
-            if (cur && cur.a && cur.a.volume_level != null) {
-              cur.a.volume_level = Math.max(0, Math.min(1,
-                cur.a.volume_level + (d === "up" ? 0.05 : -0.05)));
-              renderStates();
-            }
+            volNudgeOpt(m, d === "up" ? "up" : "down");
+            renderStates();
             callService("media_player", "volume_" + d, null, m);
           });
         });
@@ -231,13 +230,14 @@ WIDGETS.grouping = {
         const grp = joinedOf().filter(m =>
           m === master() || !GRP_VOL_UNLINKED.has(m));
         const lv = grp.map(m => {
-          const v = st(m).a.volume_level;
+          const v = volHeld(m, st(m).a.volume_level);
           return v == null ? f : v;
         });
         const avg = lv.reduce((a, b) => a + b, 0) / (lv.length || 1);
         const d = f - avg;
         grp.forEach((m, i) => {
-          const v = Math.max(0, Math.min(1, Math.round((lv[i] + d) * 100) / 100));
+          volCancel(m);
+          const v = volSnap(m, lv[i] + d);
           const cur = S.states.get(m);
           if (cur && cur.a) cur.a.volume_level = v;
           callService("media_player", "volume_set", { volume_level: v }, m);
@@ -291,7 +291,7 @@ WIDGETS.grouping = {
         const on = grpJoined(e, m);   /* the pending pin wins mid-flight */
         if (on) joined.push(m);
         row.classList.toggle("on", on);
-        const lv = st(m).a.volume_level;
+        const lv = volHeld(m, st(m).a.volume_level);
         /* the volume row (when visible) owns the number — it rides
            inside the track; a collapsed inline row keeps the little
            % beside the name for joined members */
@@ -328,7 +328,7 @@ WIDGETS.grouping = {
       }
       el.querySelectorAll(".sldr.rowsl").forEach(rs => {
         if (rs._drag) return;
-        const l = st(rs.dataset.rsl).a.volume_level;
+        const l = volHeld(rs.dataset.rsl, st(rs.dataset.rsl).a.volume_level);
         setFill(rs, (l || 0));
         const pc = rs.querySelector(".rslpct");
         if (pc) pc.textContent = l != null ? pct(l) : "–";
@@ -342,7 +342,7 @@ WIDGETS.grouping = {
       /* the track reads the LINKED members' average — it's the set
          the slider actually drives */
       const linked = joined.filter(m => m === e || !GRP_VOL_UNLINKED.has(m));
-      const lv = linked.map(m => st(m).a.volume_level || 0);
+      const lv = linked.map(m => volHeld(m, st(m).a.volume_level) || 0);
       const avg = lv.reduce((a, b) => a + b, 0) / (lv.length || 1);
       setFill(sl, avg);
     }
@@ -452,15 +452,16 @@ WIDGETS.grpmember = {
       f = Math.max(0, Math.min(1, f));
       setFill(sl, f);
       const pc = sl.querySelector(".rslpct");
-      if (pc) pc.textContent = Math.round(f * 100) + "%";
-      const cur = S.states.get(m);
-      if (cur && cur.a) cur.a.volume_level = Math.round(f * 100) / 100;
+      volCancel(m);
+      const nv = volSnap(m, f), cur = S.states.get(m);
+      if (pc) pc.textContent = pct(nv);
+      if (cur && cur.a) cur.a.volume_level = nv;
       const now = Date.now();
-      if ((final || now - (sl._t || 0) > 150) && f !== sl._lastF) {
-        sl._t = now; sl._lastF = f;
+      if ((final || now - (sl._t || 0) > 150) && nv !== sl._lastF) {
+        sl._t = now; sl._lastF = nv;
         renderStates();
         callService("media_player", "volume_set",
-          { volume_level: Math.round(f * 100) / 100 }, m);
+          { volume_level: nv }, m);
       }
     };
     wireSlider(sl, apply, "h");
@@ -566,13 +567,14 @@ WIDGETS.grpvol = {
       const grp = (st(m0).a.group_members || [m0])
         .filter(m => listed.has(m) && (m === m0 || !GRP_VOL_UNLINKED.has(m)));
       const lv = grp.map(m => {
-        const v = st(m).a.volume_level;
+        const v = volHeld(m, st(m).a.volume_level);
         return v == null ? f : v;
       });
       const avg = lv.reduce((a, b) => a + b, 0) / (lv.length || 1);
       const d = f - avg;
       grp.forEach((m, i) => {
-        const v = Math.max(0, Math.min(1, Math.round((lv[i] + d) * 100) / 100));
+        volCancel(m);
+        const v = volSnap(m, lv[i] + d);
         const cur = S.states.get(m);
         if (cur && cur.a) cur.a.volume_level = v;
         callService("media_player", "volume_set", { volume_level: v }, m);
@@ -587,7 +589,7 @@ WIDGETS.grpvol = {
     const listed = new Set([m0, ...(t.entities || [])]);
     const linked = (st(m0).a.group_members || [m0])
       .filter(m => listed.has(m) && (m === m0 || !GRP_VOL_UNLINKED.has(m)));
-    const lv = linked.map(m => st(m).a.volume_level || 0);
+    const lv = linked.map(m => volHeld(m, st(m).a.volume_level) || 0);
     const avg = lv.reduce((a, b) => a + b, 0) / (lv.length || 1);
     const sl = el.querySelector(".sldr");
     if (sl && !sl._drag) {

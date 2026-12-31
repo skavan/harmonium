@@ -20,7 +20,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { controllerFp, unitFp } from "../studio-src/src/lib/ownership.js";
 import { STOCK_MUSIC, STOCK_APPS_DRAWER, STOCK_MUSIC_LIBRARY, STOCK_TV,
-  GENERIC_MEDIA_CONTROLLER, DOMAIN_STOCKS, STOCK_DIALECTS,
+  STOCK_VOLUME_OSD, GENERIC_MEDIA_CONTROLLER, DOMAIN_STOCKS, STOCK_DIALECTS,
   STOCK_REMOTE_PROFILES, STOCK_INPUT_POLICY } from "../studio-src/src/lib/stocklib.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +30,7 @@ const snaps = readdirSync(snapDir).filter(f => f.endsWith(".json")).sort();
 const CURRENT_CONTROLLERS = {
   music: STOCK_MUSIC, apps: STOCK_APPS_DRAWER,
   music_library: STOCK_MUSIC_LIBRARY, tv: STOCK_TV,
+  volume_osd: STOCK_VOLUME_OSD,
   media: GENERIC_MEDIA_CONTROLLER,
 };
 for (const [dom, stock] of Object.entries(DOMAIN_STOCKS))

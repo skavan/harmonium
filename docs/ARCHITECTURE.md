@@ -73,7 +73,8 @@ into `dist/index.html`. One concern per file:
 - `core/keycap.js` — the key-capture virtual screen (`keys:`).
 - `core/details.js` — generated `detail:<entity>` screens: per-device
   custom controller → stock domain controller → hardcoded fallback;
-  `$device` substitution; the trailing-action (⚙) resolution.
+  `$device` substitution; the OSD session binding; the
+  trailing-action (⚙) resolution.
 - `widgets/*.js` — ONE widget per file, self-registered on `WIDGETS`.
   A widget is an adapter on the shared tile chassis: `sub` (status
   line), `isOn`, `meter`, `select` (tap), `hold` (550 ms touch hold),
@@ -85,6 +86,9 @@ into `dist/index.html`. One concern per file:
   `grid.columns`, per-section `columns` override), state re-render,
   the status bar (flashBar / confirm tones).
 - `ui/focus.js` — spatial focus for D-pad; trails (`::trail` zones).
+- `ui/osd.js` — the volume OSD session (design-volume-osd): the
+  controller selection ladder, open/renew/dismiss, opener-state
+  restore.
 - `ui/input.js` — the key ladder and physical-key policy (below).
 - `ui/boot.js` — auth overlay, provisioning, `#preview=1` mode.
 

@@ -306,6 +306,9 @@ function navigate(screenId, isBack) {
   /* leaving the screen ends the pad borrow (padClear lives in
      input.js — later in the build, hence the guard) */
   if (typeof padClear === "function") padClear();
+  /* the volume OSD session hears about real navigation away (its
+     same-screen re-renders and its own dismiss are excluded) */
+  if (typeof osdOnNav === "function") osdOnNav(screenId);
   /* CROSS-WORKSPACE DOORWAY (v0.50.2 — Suresh: "a nav tile on main
      porch page that takes me to deck and vice versa"): a `ws:<id>`
      target switches WORLDS by canonical address — the browser leaves
@@ -334,7 +337,13 @@ function navigate(screenId, isBack) {
     screenId = "controller:" + screenId;
   const sc = screenOf(screenId);           // config screen or detail:<entity>
   if (!sc) return;
-  if (S.screen && !isBack && screenId !== S.screen) S.stack.push(S.screen);
+  /* a TRANSIENT page is never a Back destination (design-volume-osd):
+     navigating away from the volume drawer drops its session in
+     osdOnNav above; pushing it here would resurrect the readout —
+     timerless — on a later Back. */
+  const fromOsd = !!(S.screen && (screenOf(S.screen) || {}).osd);
+  if (S.screen && !isBack && screenId !== S.screen && !fromOsd)
+    S.stack.push(S.screen);
   releaseCapture(); clearConfirm();
   S.screen = screenId;
   /* per-page focus ring (0.88): the page's word on top of profile and
@@ -358,6 +367,10 @@ function navigate(screenId, isBack) {
      global pair unless the theme sets them) */
   document.getElementById("app").classList.toggle("scr-music",
     (sc.font_scope || "") === "music");
+  /* OSD SCOPE (design-volume-osd): the transient volume page carries
+     a class for its treatment — opaque today; backdrop/blur/effect
+     experiments later hang off this hook, never the widget JS. */
+  document.getElementById("app").classList.toggle("scr-osd", !!sc.osd);
   renderBanner(sc);
   /* DECLARED vs RENDERED columns (v0.68). `decl` is what the config
      says — the author's statement of tile size, and the thing ROW-NESS
@@ -857,6 +870,12 @@ function updateBarChrome() {
 }
 
 function renderStates() {
+  /* mid swapped volume dispatch (design-volume-osd): the drawer is
+     showing but S.screen is briefly the opener so the key resolves
+     under the opener's routing — repainting now would either draw the
+     opener over the drawer or trip the tile-sig re-render below into
+     navigating there outright. The dispatch repaints once it unwinds. */
+  if (S._osdDispatch) return;
   const sc = screenOf(S.screen);
   if (!sc) return;
   updateBarChrome();

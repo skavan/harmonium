@@ -69,6 +69,7 @@ const SCRIPTS = [
   "widgets/climate.js",
   "widgets/media.js",
   "widgets/volume.js",
+  "widgets/volume_osd.js",
   "widgets/grouping.js",
   "widgets/power.js",
   "widgets/cover.js",
@@ -85,6 +86,7 @@ const SCRIPTS = [
   "ui/tiles.js",
   "ui/render.js",
   "ui/focus.js",
+  "ui/osd.js",
   "ui/input.js",
   "ui/boot.js",
 ];

@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { STOCK_MUSIC, STOCK_APPS_DRAWER, STOCK_MUSIC_LIBRARY,
   DOMAIN_STOCKS, STOCK_DIALECTS, STOCK_APP_IDENTITIES,
-  GENERIC_MEDIA_CONTROLLER, STOCK_TV, STOCK_REMOTE_PROFILES, STOCK_SKINS,
+  GENERIC_MEDIA_CONTROLLER, STOCK_TV, STOCK_VOLUME_OSD, STOCK_REMOTE_PROFILES, STOCK_SKINS,
   currentStockController, STOCK_INPUT_POLICY }
   from "../studio-src/src/lib/stocklib.js";
 import { controllerFp, unitFp } from "../studio-src/src/lib/ownership.js";
@@ -43,6 +43,7 @@ const pairs = [
   ["tv", STOCK_TV, []],
   ["apps", STOCK_APPS_DRAWER, []],
   ["music_library", STOCK_MUSIC_LIBRARY, []],
+  ["volume_osd", STOCK_VOLUME_OSD, []],
 ];
 for (const [dom, stock] of Object.entries(DOMAIN_STOCKS))
   pairs.push([dom, Object.assign({}, stock,

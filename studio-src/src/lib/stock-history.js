@@ -38,6 +38,9 @@ export default {
   "media_player": [
    "92039191c5a2"
   ],
+  "volume_osd": [
+   "2296963b6dc3"
+  ],
   "media": [
    "a7f15a534e3f"
   ]

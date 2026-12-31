@@ -22,9 +22,9 @@ export const CONTENT_TYPES = ["activity", "activities", "devices", "volumes",
 export const SEARCH_CLASSES = ["artist", "album", "track", "playlist",
     "radio", "podcast", "audiobook"];
 export const RAW_TYPES = ["light", "switch", "climate", "cover", "fan", "media",
-    "volume", "transport", "mediabtns", "dpad", "buttons", "power"];
+    "volume", "volume_osd", "transport", "mediabtns", "dpad", "buttons", "power"];
 export const ENTITY_TYPES = new Set(["light", "switch", "climate", "cover", "fan", "media",
-    "volume", "transport", "mediabtns", "script", "scene", "presets_from",
+    "volume", "volume_osd", "transport", "mediabtns", "script", "scene", "presets_from",
     "sources",     /* sources (v0.35): ONE tile that opens the input picker */
     "power", "stepper",
     /* 2026-09-01 (Suresh's img: "chose number as What it Shows and
@@ -181,6 +181,16 @@ export const CONTEXT_WIDGET_INFO = {
     examples: [
       { label: "the library",
         json: { id: "lib", type: "browse" } },
+    ],
+  },
+  volume_osd: {
+    title: "The volume OSD dial",
+    text: "The big readout of a Volume OSD drawer — reports the target the volume key actually drove (commands land on `entity`, the level reads from `level_entity`). Read-only: any other key dismisses the drawer. Label and icon are the only tile knobs; the auto-dismiss timeout lives on the drawer itself (osd.seconds). No label at all shows the target's own name; an explicit empty label hides it.",
+    examples: [
+      { label: "the stock OSD tile",
+        json: { id: "vol_osd", type: "volume_osd", span: 2,
+          entity: "$context.volume", level_entity: "$context.volume_level",
+          icon: "material:speaker", h: "60vh" } },
     ],
   },
 };

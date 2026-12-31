@@ -142,6 +142,43 @@
      unmuting lands where you expect */
   .volrow .volpct .vmute { font-size: 24px; color: var(--accent); vertical-align: -3px; }
   .sldr.muted i, .meter.muted i { opacity: .3; }
+
+  /* VOLUME OSD (design-volume-osd) — the transient drawer's dial.
+     Fully tokenised: --vosd-size (the dial box), --vosd-w (stroke
+     width), --vosd-track / --vosd-dial (the two stroke colours),
+     --vosd-fs (the readout's size). Effect experiments (scrim, blur,
+     backdrop) scope to #app.scr-osd — never to the widget JS.
+     Chromium-61 floor: no conic-gradient, no `inset`, no CSS
+     transforms on SVG elements (the rotation is baked into the SVG). */
+  .tile.wgt-volume_osd .top { justify-content: center; }
+  .tile.wgt-volume_osd .sub { display: none; }
+  .tile.wgt-volume_osd .vosd {
+    position: relative;
+    width: var(--vosd-size, 64vw); max-width: 340px;
+    margin: 10px auto 4px;
+  }
+  .vosd-dial { display: block; width: 100%; }
+  .vosd-track {
+    fill: none; stroke: var(--vosd-track, var(--tile-hi, #232c38));
+    stroke-width: var(--vosd-w, 8);
+  }
+  .vosd-fill {
+    fill: none; stroke: var(--vosd-dial, var(--accent));
+    stroke-width: var(--vosd-w, 8); stroke-linecap: round;
+  }
+  .vosd-pct {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: var(--vosd-fs, 44px); font-weight: 300;
+    font-variant-numeric: tabular-nums; color: var(--text);
+  }
+  .vosd-pct .vmute { font-size: 44px; color: var(--accent); }
+  /* muted: the ring keeps the level but drops to a whisper — the
+     volume widget's mute doctrine (v0.83.7) at dial scale */
+  .tile.wgt-volume_osd.muted .vosd-fill { opacity: .3; }
+  /* the drawer's own page treatment hook — opaque today, the seam
+     for backdrop/effect experiments (design-volume-osd §opaque) */
+  #app.scr-osd #grid { align-content: center; }
   /* ---- DEVICE-TILE DENSITIES (v3 canvas — ONE chassis: "a device
      tile is the numeric card". Fat (.dvi, h156) is the fat slider
      unmodified: title row, 44px track, one 46px action row —

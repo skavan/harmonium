@@ -171,6 +171,48 @@ export const STOCK_MUSIC_LIBRARY =
     ]
   };
 
+/* the VOLUME OSD drawer (design-volume-osd) — the volume key's
+   transient page: a big readout shown by the volume/mute keys and
+   dismissed osd.seconds after the last press. Planted in every
+   workspace like the apps drawer; the engine's ladder (page opt-out →
+   activity → global → this stock) makes it default-on. The tile
+   omits `label` so the widget shows the target's own name ("" hides
+   it). `osd.seconds` is the clone's one setting besides label/icon.
+   `control_target.pass_through: []` keeps the activity's controls
+   from reaching in while the drawer is up (controlTarget's fallback
+   would otherwise hand Back/Home to the device); focus_ring off —
+   the dial is a readout, never a cursor stop. */
+export const STOCK_VOLUME_OSD = {
+  "name": "Volume OSD",
+  "gen": 1,
+  "class": "group",
+  "view_kind": "library",
+  "type": "library",
+  "drawer": true,
+  "osd": { "seconds": 2 },
+  "focus_ring": "off",
+  "control_target": {
+    "label": "$activity.name",
+    "pass_through": []
+  },
+  "grid": { "columns": 2, "tile_style": "card" },
+  "sections": [
+    {
+      "tiles": [
+        {
+          "id": "vol_osd",
+          "type": "volume_osd",
+          "span": 2,
+          "entity": "$context.volume",
+          "level_entity": "$context.volume_level",
+          "icon": "material:speaker",
+          "h": "60vh"
+        }
+      ]
+    }
+  ]
+};
+
 /* the MUSIC controller, AT LAST A NAMED STOCK (v0.71.1). This shape
    matured in Jamaica's config — volumes / groups / presets / devices
    generators, the accented library trail, the 760px cap — and never
@@ -425,6 +467,7 @@ export const STOCK_TV = {
 export function currentStockController(cid) {
   const named = { music: STOCK_MUSIC, apps: STOCK_APPS_DRAWER,
     music_library: STOCK_MUSIC_LIBRARY, tv: STOCK_TV,
+    volume_osd: STOCK_VOLUME_OSD,
     media: GENERIC_MEDIA_CONTROLLER };
   if (named[cid]) return JSON.parse(JSON.stringify(named[cid]));
   if (DOMAIN_STOCKS[cid])
@@ -468,6 +511,7 @@ export function healStockGen(cfg) {
   };
   heal("apps", STOCK_APPS_DRAWER);
   heal("music_library", STOCK_MUSIC_LIBRARY);
+  heal("volume_osd", STOCK_VOLUME_OSD);
   heal("music", STOCK_MUSIC);
   heal("tv", STOCK_TV);
   heal("media", GENERIC_MEDIA_CONTROLLER);
@@ -1830,6 +1874,11 @@ export function ensureStockControllers(cfg) {
     cfg.controllers.apps = JSON.parse(JSON.stringify(STOCK_APPS_DRAWER));
   if (!cfg.controllers.music_library && !(cfg.screens || {}).music_library)
     cfg.controllers.music_library = JSON.parse(JSON.stringify(STOCK_MUSIC_LIBRARY));
+  /* the VOLUME OSD drawer is a library citizen too (design-volume-osd):
+     planted where missing so the volume key's default-on ladder has
+     its leaf — existing installs gain it on the next Studio load */
+  if (!cfg.controllers.volume_osd)
+    cfg.controllers.volume_osd = JSON.parse(JSON.stringify(STOCK_VOLUME_OSD));
   /* v0.49 MIGRATION: a stock music_library still on the retired
      MA-sensor shape (sensor.harmonium_music_*) upgrades to the
      standard browse tree; custom copies (variant_of) are yours. */

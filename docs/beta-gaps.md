@@ -572,7 +572,7 @@ Studio banner + approve flow (~100 lines Svelte), engine Pair screen
 | Trick | Verdict | Notes |
 | --- | --- | --- |
 | Setup web server on the remote (:8099) for credential entry from a phone | **MISS** (as interim) | The pragmatic half of §1; superseded by pairing |
-| Volume/mute OVERLAY on hardware volume keys | **PARTIAL** | We flash the status bar; a large transient overlay reads better at 3m. Cheap. |
+| Volume/mute OVERLAY on hardware volume keys | **HAVE** | The volume OSD (design-volume-osd): a transient drawer with a big dial of the target actually adjusted, dismissed 2s after the last press. |
 | VOICE key → mic streaming | **SKIP** (for beta) | Already on our roadmap as mic/IME; not a beta gate |
 | Screen-wake input bridge (keys work with screen off) | **SKIP** | Device-specific root/ADB territory; document, don't build |
 | Conditional card rendering on entity state | **HAVE** | `only`/`unless` capability flags + `when` visibility rules |

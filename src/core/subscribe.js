@@ -185,9 +185,19 @@ function applyDiff(ev) {
   /* command bus (design-remote-fleet): baseline-guarded, then act */
   if (typeof fleetCheck === "function") fleetCheck();
 
-  /* activity changed → context may rebind: resubscribe current screen */
+  /* activity changed → context may rebind: resubscribe current screen.
+     A live volume OSD session ends FIRST (design-volume-osd: "end
+     rather than send commands to a stale target") — its target and
+     readout were resolved under the OLD activity's routing; the
+     dismiss lands back on the opener, and the resubscribe below then
+     covers the screen that is actually showing. */
   const aid = renderActivityId();
-  if (aid !== S.lastAct) { S.lastAct = aid; if (S.connected) subscribeFor(S.screen); }
+  if (aid !== S.lastAct) {
+    S.lastAct = aid;
+    if (S.osd && S.osd.active && typeof osdDismiss === "function")
+      osdDismiss();
+    if (S.connected) subscribeFor(S.screen);
+  }
 
   renderStates();
   if (!S.painted) {

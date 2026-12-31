@@ -1,7 +1,13 @@
 /* ================================================================
    Widget catalog (chassis adapters).
    ================================================================ */
-const pct = v => Math.round(v * 100) + "%";
+/* Percent readouts always keep ONE decimal ("49.0%", "49.5%") —
+   receivers step in 0.5% increments and the width must not jump
+   between whole and fractional values. */
+const pct = v => (Math.round(v * 1000) / 10).toFixed(1) + "%";
+/* Volume levels are 0..1; keep thousandths (0.1%) so a 0.5% receiver
+   step survives local writes and service payloads. */
+const volRound = v => Math.round(v * 1000) / 1000;
 const st = eid => S.states.get(eid) || { s: "…", a: {} };
 const ACTIVE = s => !["off", "idle", "unavailable", "unknown", "standby", null, "…"].includes(s);
 

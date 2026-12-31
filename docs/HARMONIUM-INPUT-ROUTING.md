@@ -148,6 +148,15 @@ the user can move panel focus without ever taking the dpad away from the TV.
 ### 5.5 Volume and mute
 Always `audio`. Volume ± MUST be repeat-on-hold.
 
+A dispatched volume/mute action with a readable numeric volume level opens the
+**volume OSD** (design-volume-osd): a transient drawer controller showing a
+large dial of the target actually adjusted, dismissed `osd.seconds` after the
+last press. Pages whose volume keys adjust something that is not volume
+(brightness, setpoint, position, fan %, number) resolve `volume_osd: "none"`
+by default; the choice of OSD controller is the activity's, then the workspace
+default. Volume keys never touch the claim (§6.2 rule 7), and dismissing the
+OSD restores the opener's scroll, focus, and the claim's original deadline.
+
 ### 5.6 Tuner exception
 When `tuner: true`, ch± sends channel up/down to the device and does NOT walk the
 panel or arm the claim. This is the only case where ch± leaves Harmonium.
